@@ -79,8 +79,8 @@
   .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .captions { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); max-width: 80%; text-align: center; z-index: 2; pointer-events: none; }
-  .captions span { display: inline; background: rgba(0,0,0,.72); color: #fff; font-size: clamp(15px, 1.7vw, 24px); line-height: 1.5; padding: 3px 10px; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .captions { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: 72%; text-align: center; z-index: 2; pointer-events: none; }
+  .captions span { display: inline; background: rgba(0,0,0,.72); color: #fff; font-size: clamp(15px, 1.6vw, 24px); line-height: 1.5; padding: 3px 10px; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .captions[hidden] { display: none; }
 
   /* her "camera" is off until the call connects: show initials instead of the picture */
@@ -574,9 +574,53 @@ function addLog(who, text) {
   const b = document.createElement("b"); b.textContent = who; d.append(b, document.createTextNode(text));
   log.append(d); log.scrollTop = log.scrollHeight;
 }
+/* Captions: her reply is shown a piece at a time (at most about two lines), paced to her speech.
+   The pacing clock only runs while she is speaking, so pauses hold the current piece. */
+const CAP_MAX = 84;   // characters per caption piece (about two lines)
+const CAP_CPS = 14;   // speaking pace, characters per second
+const cap = { queue: [], need: 0, spoken: 0, quietFor: 0, heard: false };
+function splitCaption(text) {
+  const pieces = [];
+  const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]+["'’”)\]]*|[^.!?…]+$/g) || [];
+  let cur = "";
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    if ((cur + " " + s).trim().length <= CAP_MAX) { cur = (cur + " " + s).trim(); continue; }
+    if (cur) pieces.push(cur);
+    cur = "";
+    if (s.length <= CAP_MAX) { cur = s; continue; }
+    for (const w of s.split(" ")) { // a long sentence: break between words
+      if (cur && (cur + " " + w).length > CAP_MAX) { pieces.push(cur); cur = w; }
+      else cur = (cur + " " + w).trim();
+    }
+  }
+  if (cur) pieces.push(cur);
+  return pieces;
+}
 function showCaption(text) {
-  if (!settings.captions) return;
-  $("captionText").textContent = text; $("captions").hidden = false;
+  if (!cap.need) cap.heard = false;
+  cap.queue.push(...splitCaption(text));
+  if (!cap.need) nextCaption();
+}
+function nextCaption() {
+  const piece = cap.queue.shift();
+  if (!piece) { cap.need = 0; $("captions").hidden = true; return; }
+  $("captionText").textContent = piece;
+  $("captions").hidden = !settings.captions;
+  cap.spoken = 0; cap.need = Math.max(1.3, piece.length / CAP_CPS);
+}
+function clearCaptions() { cap.queue = []; cap.need = 0; $("captions").hidden = true; }
+function tickCaptions(dt) {
+  if (!cap.need) return;
+  const speaking = state.mode === "speaking" || state.talk > 0.03;
+  if (speaking) {
+    cap.heard = true; cap.quietFor = 0; cap.spoken += dt;
+    if (cap.spoken >= cap.need) nextCaption();
+  } else if (cap.heard) {
+    cap.quietFor += dt;
+    if (cap.quietFor > 1.5) clearCaptions(); // she stopped or was interrupted
+  }
 }
 
 // highlight whoever is talking (agent tile when she speaks, room tile when the mic hears voices)
@@ -588,9 +632,8 @@ setInterval(() => {
     roomLevel = roomLevel * 0.6 + v * 0.4;
     $("selfTile").classList.toggle("speaking", roomLevel > 0.08 && state.talk < 0.06);
   } else $("selfTile").classList.remove("speaking");
-  if (state.talk < 0.02 && state.mode !== "speaking" && !$("captions").hidden && Date.now() - lastCaptionAt > 2500) $("captions").hidden = true;
+  tickCaptions(0.1);
 }, 100);
-let lastCaptionAt = 0;
 
 async function joinCall() {
   if (connecting || conversation) return;
@@ -609,7 +652,7 @@ async function joinCall() {
       onMessage: (m) => {
         const isAgent = m.role ? m.role === "agent" : m.source === "ai";
         addLog(isAgent ? settings.name : settings.self, m.message);
-        if (isAgent) { showCaption(m.message); lastCaptionAt = Date.now(); }
+        if (isAgent) showCaption(m.message);
       },
     });
     getAgentVolume = () => { try { return conversation ? conversation.getOutputVolume() : 0; } catch { return 0; } };
@@ -626,7 +669,7 @@ async function endCall(fromRemote) {
   getAgentVolume = () => 0; state.mode = "idle";
   if (c && !fromRemote) { try { await c.endSession(); } catch {} }
   setCallButton(false); overlay(""); setStatus("Call ended"); stopTimer();
-  $("captions").hidden = true;
+  clearCaptions();
   showAgentVideo(false);
   if (camStream) toggleVideo(); // leaving the call turns the room camera off too
 }
@@ -686,8 +729,8 @@ function startPreview() {
     return syll * phrase * 0.38;
   };
   state.mode = "speaking";
-  showCaption("Hello ah, can hear me or not? Come, come, sit down first.");
-  lastCaptionAt = Date.now() + 4000;
+  clearCaptions();
+  showCaption("Hello ah, can hear me or not? Come, come, sit down first. Today I want to tell you about how last time we save money, okay?");
   previewId = setTimeout(stopPreview, 6200);
 }
 function stopPreview() {
