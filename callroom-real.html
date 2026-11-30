@@ -13,7 +13,7 @@
 
   How it works:
   - REALISTIC VERSION of callroom.html: a masked, realistic Mdm Chen. Her mouth is hidden by the mask, so the page
-    simply loops a video of natural movement (realistic/listening.mp4), trimmed so the loop is seamless.
+    simply loops an 8-second video of natural movement (realistic/listening.mp4) that joins up seamlessly.
   - ElevenLabs' browser SDK handles the microphone, her voice and turn-taking; the green border shows when she speaks.
 
   Set-up: the page opens on a presenter screen that asks for the Agent ID; "Ready the call screen" then shows the call,
@@ -368,7 +368,8 @@ function toast(msg) {
 /* =====================================================================
    THE CHARACTER — masked realistic Mdm Chen (realistic/listening.mp4)
    Her mouth is behind the mask, so it isn't animated: the video of natural movement loops the whole time.
-   The clip was trimmed so its last frame runs straight into its first, so the loop needs no fade.
+   The 8-second clip is rendered from five stills by tools/render_realistic_loop.py (breathing under the mask
+   and two blinks), with every motion repeating exactly, so the last frame runs straight into the first.
    ===================================================================== */
 const cam = $("cam"), vid = $("listenVid");
 
