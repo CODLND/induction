@@ -15,7 +15,8 @@
   - ElevenLabs' browser SDK handles the microphone, the agent's voice and turn-taking.
   - REALISTIC VERSION of callroom.html. The character uses the photo frames in realistic/: a looping listening
     video while she is quiet, and the still portrait with mouth shapes swapped to her voice while she speaks.
-  - Every frame, the agent's output volume (and the colour of the sound) picks the mouth shape; blinks run throughout.
+  - Every frame, the agent's output volume sets how open the mouth is (blended between frames, so it moves smoothly),
+    and the colour of the sound fades in an "oo" or "ee" shape; blinks run throughout.
 
   Set-up: the page opens on a presenter screen that asks for the Agent ID; "Ready the call screen" then shows the call,
   and "Join call" connects. Settings (toolbar) returns to the presenter screen.
@@ -372,7 +373,7 @@ function toast(msg) {
 /* =====================================================================
    THE CHARACTER — realistic portrait frames in realistic/
    While she listens: the looping listening video.
-   While she speaks: the still portrait, with mouth shapes swapped in time with her voice, and blinks.
+   While she speaks: the still portrait, with the mouth blended smoothly between frames in time with her voice.
    ===================================================================== */
 const IMG_W = 1344, IMG_H = 768;          // size of the source frames
 const MOUTH_AT = [565, 375], EYES_AT = [560, 236]; // where the mouth and eye patches sit on base.jpg
@@ -383,36 +384,61 @@ const frames = {};
   const img = new Image(); img.src = "realistic/" + f;
   img.onload = () => { frames[f.replace(/\.\w+$/, "")] = img; };
 });
+// mouth openness ladder: 0 = closed (base), 1 = slightly open, 2 = half open, 3 = wide open
+const LADDER = [null, "mouth-1", "mouth-2", "mouth-3"];
 
 /* =====================================================================
-   ANIMATION: volume (and pitch colour) → mouth shape
+   ANIMATION: voice level → smooth mouth openness, plus a gentle "oo"/"ee" colour
    ===================================================================== */
-const state = { mode: "idle", level: 0, talk: 0, shape: "base", shapeAt: 0, lastSpeakAt: -1e9, blinkAt: 0, nextBlink: 2500, centroidAvg: 0 };
+const state = {
+  mode: "idle", level: 0, talk: 0, open: 0, shape: "base", lastSpeakAt: -1e9, blinkAt: 0, nextBlink: 2500,
+  vowel: null, vowelTarget: null, vowelW: 0, vowelSince: 0, centroidAvg: 0, nextRandomVowel: 0,
+};
 let getAgentVolume = () => 0; // replaced when connected or previewing
 let getAgentFreq = () => null; // frequency data from the agent's voice, when available
 
-// "oo" for darker sounds, "ee" for brighter ones, judged against her own recent average
-function vowelShape() {
+// voice level (0–1) → openness (0–3), linear between these points
+const OPEN_POINTS = [[0.05, 0], [0.18, 1], [0.38, 2], [0.62, 3]];
+function opennessFor(l) {
+  if (l <= OPEN_POINTS[0][0]) return 0;
+  for (let i = 1; i < OPEN_POINTS.length; i++) {
+    const [l0, o0] = OPEN_POINTS[i - 1], [l1, o1] = OPEN_POINTS[i];
+    if (l <= l1) return o0 + (o1 - o0) * (l - l0) / (l1 - l0);
+  }
+  return 3;
+}
+
+// "oo" for clearly darker sounds, "ee" for clearly brighter ones, judged against her own recent average.
+// Hysteresis (separate enter/leave thresholds) and a minimum hold stop it flicking between shapes mid-word.
+function updateVowelTarget(now) {
   let f = null; try { f = getAgentFreq(); } catch {}
+  let next = state.vowelTarget;
   if (f && f.length) {
     let sum = 0, wsum = 0;
     for (let i = 2; i < f.length; i++) { sum += f[i]; wsum += f[i] * i; }
-    if (sum > 0) {
-      const c = wsum / sum;
-      state.centroidAvg = state.centroidAvg ? state.centroidAvg * 0.95 + c * 0.05 : c;
-      if (c < state.centroidAvg * 0.82) return "mouth-oo";
-      if (c > state.centroidAvg * 1.18) return "mouth-ee";
-      return "mouth-2";
-    }
+    if (sum <= 0) return;
+    const c = wsum / sum;
+    state.centroidAvg = state.centroidAvg ? state.centroidAvg * 0.97 + c * 0.03 : c;
+    const r = c / state.centroidAvg;
+    if (state.vowelTarget === "mouth-oo") { if (r > 0.9) next = null; }
+    else if (state.vowelTarget === "mouth-ee") { if (r < 1.1) next = null; }
+    else if (r < 0.8) next = "mouth-oo";
+    else if (r > 1.2) next = "mouth-ee";
+  } else if (now > state.nextRandomVowel) {
+    // no frequency data (preview): an occasional rounded or wide shape
+    const x = Math.random();
+    next = x < 0.18 ? "mouth-oo" : x < 0.36 ? "mouth-ee" : null;
+    state.nextRandomVowel = now + 350 + Math.random() * 500;
   }
-  const r = Math.random();
-  return r < 0.15 ? "mouth-oo" : r < 0.3 ? "mouth-ee" : "mouth-2";
+  if (next !== state.vowelTarget && now - state.vowelSince > 220) { state.vowelTarget = next; state.vowelSince = now; }
 }
-function pickShape(l) {
-  if (l < 0.06) return "base";
-  if (l < 0.2) return "mouth-1";
-  if (l > 0.55) return "mouth-3";
-  return vowelShape();
+
+function drawPatch(name, alpha) {
+  const img = frames[name];
+  if (!img || alpha <= 0.01) return;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(img, MOUTH_AT[0], MOUTH_AT[1]);
+  ctx.globalAlpha = 1;
 }
 
 let last = performance.now(), t = 0;
@@ -429,26 +455,41 @@ function frame(now) {
   const stills = now - state.lastSpeakAt < 700;
   cam.classList.toggle("talking", stills);
 
+  // openness glides towards its target instead of jumping (opening a bit quicker than closing)
+  const target = opennessFor(state.level);
+  state.open += (target - state.open) * Math.min(1, dt * (target > state.open ? 24 : 15));
+  const o = Math.max(0, Math.min(3, state.open));
+
+  // vowel colour fades in and out; when it changes, fade the old one out before the new one comes in
+  updateVowelTarget(now);
+  const midOpen = Math.max(0, Math.min(1, (o - 0.7) / 0.8)); // rounded/wide shapes only once the mouth is open
+  if (state.vowel !== state.vowelTarget) {
+    state.vowelW = Math.max(0, state.vowelW - dt * 9);
+    if (state.vowelW === 0) state.vowel = state.vowelTarget;
+  } else if (state.vowel) {
+    state.vowelW = Math.min(1, state.vowelW + dt * 7);
+  }
+  const vowelAlpha = state.vowel ? state.vowelW * midOpen * 0.85 : 0;
+
   if (stills && frames.base) {
-    // change mouth shape at most every 70 ms so it reads as syllables, not flicker
-    if (now - state.shapeAt > 70) {
-      const next = pickShape(state.level);
-      if (next !== state.shape) { state.shape = next; state.shapeAt = now; }
-    }
     if (now - state.blinkAt > state.nextBlink) { state.blinkAt = now; state.nextBlink = 2200 + Math.random() * 3500; }
     const blinking = now - state.blinkAt < 140;
 
     ctx.drawImage(frames.base, 0, 0);
-    const m = frames[state.shape];
-    if (state.shape !== "base" && m) ctx.drawImage(m, MOUTH_AT[0], MOUTH_AT[1]);
+    // blend between the two nearest openness frames: e.g. 1.4 = "slightly open" with 40% of "half open" over it
+    const i = Math.floor(o), f = o - i;
+    if (i >= 1) drawPatch(LADDER[i], 1);
+    if (i < 3) drawPatch(LADDER[i + 1], f);
+    if (vowelAlpha > 0) drawPatch(state.vowel, vowelAlpha);
     if (blinking && frames.blink) ctx.drawImage(frames.blink, EYES_AT[0], EYES_AT[1]);
+
+    state.shape = vowelAlpha > 0.5 ? state.vowel : (o < 0.5 ? "base" : LADDER[Math.round(o)]);
   } else {
     state.shape = "base";
   }
 
   // a little life in the "camera": slow drift, plus a small nod with louder speech
-  const o = state.talk;
-  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 2 + o * 3 * Math.sin(t * 6), r = Math.sin(t * 0.29) * 0.25;
+  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 2 + (o / 3) * 3 * Math.sin(t * 6), r = Math.sin(t * 0.29) * 0.25;
   cam.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg) scale(1.03)`;
 
   requestAnimationFrame(frame);
