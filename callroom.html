@@ -53,7 +53,10 @@
   .dot.live { background: var(--speak); box-shadow: 0 0 0 3px rgba(47,211,107,.2); }
   .dot.wait { background: #f5a524; }
 
-  .stage { position: relative; padding: 8px 16px; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .stage { position: relative; padding: 8px 16px; min-height: 0; display: flex; align-items: center; justify-content: center; transition: padding-right .2s ease; }
+  /* transcript open: the call slides left to make room, like a meeting app's sidebar */
+  .stage.panel-open { padding-right: calc(min(360px, 90vw) + 32px); }
+  .stage.panel-open .self-tile { right: calc(min(360px, 90vw) + 44px); }
   .tile { position: relative; background: var(--tile); border-radius: 12px; overflow: hidden; }
   .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 3px solid transparent; transition: border-color .15s; pointer-events: none; }
   .tile.speaking::after { border-color: var(--speak); }
@@ -152,6 +155,8 @@
   .toast[hidden] { display: none; }
 
   @media (max-width: 640px) {
+    .stage.panel-open { padding-right: 16px; }
+    .stage.panel-open .self-tile { right: 20px; }
     .tb-btn { min-width: 48px; font-size: 0; }
     .tb-btn span { display: none; }
     .self-tile { right: 20px; top: 14px; width: 110px; }
@@ -708,8 +713,13 @@ function toggleCaptions() {
   settings.captions = !settings.captions; saveSettings(); applySettings();
 }
 $("ccBtn").addEventListener("click", toggleCaptions);
-$("chatBtn").addEventListener("click", () => $("panel").hidden = !$("panel").hidden);
-$("closePanel").addEventListener("click", () => $("panel").hidden = true);
+function setPanel(open) {
+  $("panel").hidden = !open;
+  $("stage").classList.toggle("panel-open", open);
+  $("chatBtn").classList.toggle("on", open);
+}
+$("chatBtn").addEventListener("click", () => setPanel($("panel").hidden));
+$("closePanel").addEventListener("click", () => setPanel(false));
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
 }
@@ -748,7 +758,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "f") toggleFullscreen();
   else if (k === "h") $("app").classList.toggle("toolbar-hidden");
   else if (k === "p") startPreview();
-  else if (k === "escape") $("panel").hidden = true;
+  else if (k === "escape") setPanel(false);
 });
 
 window.__callroom = { state, startPreview }; // handy for debugging in the console
