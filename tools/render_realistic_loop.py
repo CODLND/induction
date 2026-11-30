@@ -42,13 +42,29 @@ if os.path.exists(alpha_path) and os.path.exists(bg_path):
 else:
     person_a = room = wall = None
 
-def place_in_room(frame):
-    """Put her in front of the blurred room, removing the wall colour that bleeds into her edges."""
+def lift(img, k):
+    """Stretch an image upwards from its bottom edge by factor (1 + k): her shoulders and head rise as she
+    breathes in, while the bottom of the frame stays put (so no gap opens up under her)."""
+    if k == 0:
+        return img
+    h, w = img.shape[:2]
+    y0 = h - 1
+    coeffs = (1, 0, 0, 0, 1 / (1 + k), y0 - y0 / (1 + k))
+    chans = [np.asarray(Image.fromarray(img[..., c]).transform((w, h), Image.AFFINE, coeffs, resample=Image.BICUBIC))
+             for c in range(img.shape[2])]
+    return np.stack(chans, axis=2)
+
+def place_in_room(frame, rise=0.0):
+    """Put her in front of the blurred room, removing the wall colour that bleeds into her edges.
+    rise: how far (0-1) she is through a breath in, which lifts her slightly against the still room."""
     if person_a is None:
         return frame
     a = np.maximum(person_a, 0.02)
     fg = np.where(person_a > 0.02, (frame - (1 - person_a) * wall) / a, frame)
-    return np.clip(fg, 0, 255) * person_a + room * (1 - person_a)
+    fg = np.clip(fg, 0, 255).astype(np.float32)
+    k = RISE * rise
+    fg, pa = lift(fg, k), lift(person_a.astype(np.float32), k)
+    return fg * pa + room * (1 - pa)
 
 mouth_m = np.maximum.reduce([region_mask(x) for x in ladder[1:]])
 eyes_m = region_mask(blink)
@@ -66,7 +82,8 @@ def blink_amount(t, t0):
     return 0.0
 
 BLINKS = [1.4, 5.9]
-DEPTH = 1.6  # average breathing depth: 2.25 looked like bobbing, 1.0 was too subtle to see
+DEPTH = 1.9  # average breathing depth under the mask: 2.25 looked like bobbing, 1.0 was too subtle to see
+RISE = 0.0045  # breathing lift: the top of her head rises about 3 px (in the 1344x768 video) on each breath in
 
 ff = subprocess.Popen(
     ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{base.shape[1]}x{base.shape[0]}",
@@ -89,7 +106,7 @@ for n in range(N):
     b = max(blink_amount(t, t0) for t0 in BLINKS)
     if b > 0:
         frame = frame * (1 - eyes_m * b) + blink * (eyes_m * b)
-    frame = place_in_room(frame)
+    frame = place_in_room(frame, breath)
     if n == 0:  # the still shown while the video loads
         Image.fromarray(np.clip(frame + 0.5, 0, 255).astype(np.uint8)).save(POSTER, quality=90)
     ff.stdin.write(np.clip(frame + 0.5, 0, 255).astype(np.uint8).tobytes())
