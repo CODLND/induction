@@ -43,6 +43,7 @@ def blink_amount(t, t0):
     return 0.0
 
 BLINKS = [1.4, 5.9]
+DEPTH = 1.0  # average breathing depth (was 2.25)
 
 ff = subprocess.Popen(
     ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{base.shape[1]}x{base.shape[0]}",
@@ -51,9 +52,11 @@ ff = subprocess.Popen(
 
 for n in range(N):
     t = n / FPS
-    # breathing: two breaths per loop (4 s each), the second a little deeper
+    # breathing: two breaths per loop (4 s each), the second a little deeper.
+    # DEPTH sets how far into the mask stills it goes (0 = none, 3 = the most-moved still); kept shallow
+    # because deeper breaths read as the head bobbing up and down.
     breath = (1 - np.cos(2 * np.pi * t / 4)) / 2
-    depth = 2.25 + 0.45 * np.cos(2 * np.pi * t / SECONDS)
+    depth = DEPTH + 0.2 * np.cos(2 * np.pi * t / SECONDS)
     p = min(2.999, breath * depth)
     i, f = int(p), p - int(p)
     lower = ladder[i] * (1 - f) + ladder[i + 1] * f

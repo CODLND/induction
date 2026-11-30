@@ -388,11 +388,8 @@ function frame(now) {
   state.level += (raw - state.level) * (raw > state.level ? 0.55 : 0.25);
   state.talk += ((state.level > 0.04 ? state.level : 0) - state.talk) * Math.min(1, dt * 18);
 
-  // slow handheld-camera drift, plus a gentle, slow nod while she speaks
-  // (nod: up to 1 px, about one every 2.4 s; drift: up to 1.2 px up and down)
-  const o = Math.min(1, state.talk * 2);
-  state.nod = (state.nod || 0) + (o - (state.nod || 0)) * Math.min(1, dt * 2); // ease the nod in and out
-  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 1.2 + state.nod * 1 * Math.sin(t * 2.6), r = Math.sin(t * 0.29) * 0.25;
+  // a very slow handheld-camera drift (mostly sideways; up and down at most 0.4 px). No nod: it read as bobbing.
+  const x = Math.sin(t * 0.37) * 2, y = Math.sin(t * 0.21) * 0.4, r = Math.sin(t * 0.29) * 0.15;
   cam.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg) scale(1.03)`;
 
   requestAnimationFrame(frame);
