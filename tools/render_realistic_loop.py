@@ -66,11 +66,13 @@ def blink_amount(t, t0):
     return 0.0
 
 BLINKS = [1.4, 5.9]
-DEPTH = 1.0  # average breathing depth (was 2.25)
+DEPTH = 1.6  # average breathing depth: 2.25 looked like bobbing, 1.0 was too subtle to see
 
 ff = subprocess.Popen(
     ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{base.shape[1]}x{base.shape[0]}",
-     "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "15", "-pix_fmt", "yuv420p",
+     "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "10", "-g", str(N),
+     # same quality on every frame and no B-frames, so the last frame matches the first when it loops
+     "-x264-params", "ipratio=1.0:pbratio=1.0:bframes=0", "-pix_fmt", "yuv420p",
      "-movflags", "+faststart", out], stdin=subprocess.PIPE)
 
 for n in range(N):
