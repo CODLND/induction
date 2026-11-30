@@ -9,14 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!--
-  CALL ROOM — a pretend video call with a cartoon character who talks through an ElevenLabs Agent.
+  CALL ROOM (REALISTIC) — a pretend video call with a realistic Mdm Chen who talks through an ElevenLabs Agent.
 
   How it works:
-  - ElevenLabs' browser SDK handles the microphone, the agent's voice and turn-taking.
-  - REALISTIC VERSION of callroom.html. The character uses the photo frames in realistic/: a looping listening
-    video while she is quiet, and the still portrait with mouth shapes swapped to her voice while she speaks.
-  - Every frame, the agent's output volume sets how open the mouth is (blended between frames, so it moves smoothly),
-    and the colour of the sound fades in an "oo" or "ee" shape; blinks run throughout.
+  - REALISTIC VERSION of callroom.html: a masked, realistic Mdm Chen. Her mouth is hidden by the mask, so the page
+    simply loops a video of natural movement (realistic/listening.mp4), cross-fading at the loop point.
+  - ElevenLabs' browser SDK handles the microphone, her voice and turn-taking; the green border shows when she speaks.
 
   Set-up: the page opens on a presenter screen that asks for the Agent ID; "Ready the call screen" then shows the call,
   and "Join call" connects. Settings (toolbar) returns to the presenter screen.
@@ -86,9 +84,8 @@
   /* her "camera" is off until the call connects: show initials instead of the picture */
   .main-tile.cam-off .cam, .main-tile.cam-off .lens { visibility: hidden; }
   .cam { position: absolute; inset: 0; will-change: transform; }
-  .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .cam canvas { opacity: 0; transition: opacity .18s ease; }
-  .cam.talking canvas { opacity: 1; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .45s linear; }
+  .cam video.off { opacity: 0; }
   .camoff { position: absolute; inset: 0; display: none; place-items: center; }
   .main-tile.cam-off .camoff { display: grid; }
   .camoff span { width: clamp(80px, 12vw, 150px); aspect-ratio: 1; border-radius: 50%; background: #8b5cf6; display: grid; place-items: center; font-weight: 700; font-size: clamp(28px, 4vw, 52px); color: #fff; }
@@ -179,8 +176,8 @@
   <div class="stage" id="stage">
     <div class="tile main-tile cam-off" id="agentTile">
       <div class="cam" id="cam">
-        <video id="listenVid" src="realistic/listening.mp4" muted loop playsinline preload="auto"></video>
-        <canvas id="talkCanvas" aria-label="Video of the character"></canvas>
+        <video id="vidA" src="realistic/listening.mp4" poster="realistic/base.jpg" muted playsinline preload="auto" aria-label="Video of the character"></video>
+        <video id="vidB" class="off" src="realistic/listening.mp4" poster="realistic/base.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
       </div>
       <div class="lens"></div>
       <div class="camoff" aria-hidden="true"><span id="agentInitials">MC</span></div>
@@ -371,127 +368,49 @@ function toast(msg) {
 }
 
 /* =====================================================================
-   THE CHARACTER — realistic portrait frames in realistic/
-   While she listens: the looping listening video.
-   While she speaks: the still portrait, with the mouth blended smoothly between frames in time with her voice.
+   THE CHARACTER — masked realistic Mdm Chen (realistic/listening.mp4)
+   Her mouth is behind the mask, so it isn't animated: the video of natural movement loops the whole time.
+   Two copies of the video cross-fade at the end of each loop so the restart doesn't jump.
    ===================================================================== */
-const IMG_W = 1344, IMG_H = 768;          // size of the source frames
-const MOUTH_AT = [565, 375], EYES_AT = [560, 236]; // where the mouth and eye patches sit on base.jpg
-const cam = $("cam"), vid = $("listenVid"), canvas = $("talkCanvas"), ctx = canvas.getContext("2d");
-canvas.width = IMG_W; canvas.height = IMG_H;
-const frames = {};
-["base.jpg", "mouth-1.png", "mouth-2.png", "mouth-3.png", "mouth-oo.png", "mouth-ee.png", "smile.png", "blink.png"].forEach(f => {
-  const img = new Image(); img.src = "realistic/" + f;
-  img.onload = () => { frames[f.replace(/\.\w+$/, "")] = img; };
-});
-// mouth openness ladder: 0 = closed (base), 1 = slightly open, 2 = half open, 3 = wide open
-const LADDER = [null, "mouth-1", "mouth-2", "mouth-3"];
+const cam = $("cam"), vids = [$("vidA"), $("vidB")];
+const FADE = 0.45; // seconds of cross-fade at the loop point
+let active = 0, fading = false;
+const vid = { // what showAgentVideo() uses to start and stop her video
+  play: () => vids[active].play(),
+  pause: () => vids.forEach(v => v.pause()),
+};
+function loopTick() {
+  const v = vids[active], other = vids[1 - active];
+  if (!fading && v.duration && !v.paused && v.currentTime > v.duration - FADE - 0.05) {
+    fading = true;
+    other.currentTime = 0;
+    other.play().catch(() => {});
+    other.classList.remove("off"); v.classList.add("off");
+    setTimeout(() => { v.pause(); v.currentTime = 0; active = 1 - active; fading = false; }, FADE * 1000 + 60);
+  }
+}
 
 /* =====================================================================
-   ANIMATION: voice level → smooth mouth openness, plus a gentle "oo"/"ee" colour
+   ANIMATION: speaking level (for the green "speaking" border) and a little camera life
    ===================================================================== */
-const state = {
-  mode: "idle", level: 0, talk: 0, open: 0, shape: "base", lastSpeakAt: -1e9, blinkAt: 0, nextBlink: 2500,
-  vowel: null, vowelTarget: null, vowelW: 0, vowelSince: 0, centroidAvg: 0, nextRandomVowel: 0,
-};
+const state = { mode: "idle", level: 0, talk: 0 };
 let getAgentVolume = () => 0; // replaced when connected or previewing
-let getAgentFreq = () => null; // frequency data from the agent's voice, when available
-
-// voice level (0–1) → openness (0–3), linear between these points
-const OPEN_POINTS = [[0.05, 0], [0.18, 1], [0.38, 2], [0.62, 3]];
-function opennessFor(l) {
-  if (l <= OPEN_POINTS[0][0]) return 0;
-  for (let i = 1; i < OPEN_POINTS.length; i++) {
-    const [l0, o0] = OPEN_POINTS[i - 1], [l1, o1] = OPEN_POINTS[i];
-    if (l <= l1) return o0 + (o1 - o0) * (l - l0) / (l1 - l0);
-  }
-  return 3;
-}
-
-// "oo" for clearly darker sounds, "ee" for clearly brighter ones, judged against her own recent average.
-// Hysteresis (separate enter/leave thresholds) and a minimum hold stop it flicking between shapes mid-word.
-function updateVowelTarget(now) {
-  let f = null; try { f = getAgentFreq(); } catch {}
-  let next = state.vowelTarget;
-  if (f && f.length) {
-    let sum = 0, wsum = 0;
-    for (let i = 2; i < f.length; i++) { sum += f[i]; wsum += f[i] * i; }
-    if (sum <= 0) return;
-    const c = wsum / sum;
-    state.centroidAvg = state.centroidAvg ? state.centroidAvg * 0.97 + c * 0.03 : c;
-    const r = c / state.centroidAvg;
-    if (state.vowelTarget === "mouth-oo") { if (r > 0.9) next = null; }
-    else if (state.vowelTarget === "mouth-ee") { if (r < 1.1) next = null; }
-    else if (r < 0.8) next = "mouth-oo";
-    else if (r > 1.2) next = "mouth-ee";
-  } else if (now > state.nextRandomVowel) {
-    // no frequency data (preview): an occasional rounded or wide shape
-    const x = Math.random();
-    next = x < 0.18 ? "mouth-oo" : x < 0.36 ? "mouth-ee" : null;
-    state.nextRandomVowel = now + 350 + Math.random() * 500;
-  }
-  if (next !== state.vowelTarget && now - state.vowelSince > 220) { state.vowelTarget = next; state.vowelSince = now; }
-}
-
-function drawPatch(name, alpha) {
-  const img = frames[name];
-  if (!img || alpha <= 0.01) return;
-  ctx.globalAlpha = Math.min(1, alpha);
-  ctx.drawImage(img, MOUTH_AT[0], MOUTH_AT[1]);
-  ctx.globalAlpha = 1;
-}
+let getAgentFreq = () => null; // not needed for the masked version; kept so the call code stays the same
 
 let last = performance.now(), t = 0;
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
 
-  // speech level, smoothed: opens fast, closes a little slower
   const raw = Math.min(1, Math.max(0, getAgentVolume()) * 2.4);
   state.level += (raw - state.level) * (raw > state.level ? 0.55 : 0.25);
   state.talk += ((state.level > 0.04 ? state.level : 0) - state.talk) * Math.min(1, dt * 18);
 
-  // show the still portrait while she speaks (and briefly after, so short pauses don't flip back to the video)
-  if (state.mode === "speaking" || state.talk > 0.05) state.lastSpeakAt = now;
-  const stills = now - state.lastSpeakAt < 700;
-  cam.classList.toggle("talking", stills);
-
-  // openness glides towards its target instead of jumping (opening a bit quicker than closing)
-  const target = opennessFor(state.level);
-  state.open += (target - state.open) * Math.min(1, dt * (target > state.open ? 24 : 15));
-  const o = Math.max(0, Math.min(3, state.open));
-
-  // vowel colour fades in and out; when it changes, fade the old one out before the new one comes in
-  updateVowelTarget(now);
-  const midOpen = Math.max(0, Math.min(1, (o - 0.7) / 0.8)); // rounded/wide shapes only once the mouth is open
-  if (state.vowel !== state.vowelTarget) {
-    state.vowelW = Math.max(0, state.vowelW - dt * 9);
-    if (state.vowelW === 0) state.vowel = state.vowelTarget;
-  } else if (state.vowel) {
-    state.vowelW = Math.min(1, state.vowelW + dt * 7);
-  }
-  const vowelAlpha = state.vowel ? state.vowelW * midOpen * 0.85 : 0;
-
-  if (stills && frames.base) {
-    if (now - state.blinkAt > state.nextBlink) { state.blinkAt = now; state.nextBlink = 2200 + Math.random() * 3500; }
-    const blinking = now - state.blinkAt < 140;
-
-    ctx.drawImage(frames.base, 0, 0);
-    // blend between the two nearest openness frames: e.g. 1.4 = "slightly open" with 40% of "half open" over it
-    const i = Math.floor(o), f = o - i;
-    if (i >= 1) drawPatch(LADDER[i], 1);
-    if (i < 3) drawPatch(LADDER[i + 1], f);
-    if (vowelAlpha > 0) drawPatch(state.vowel, vowelAlpha);
-    if (blinking && frames.blink) ctx.drawImage(frames.blink, EYES_AT[0], EYES_AT[1]);
-
-    state.shape = vowelAlpha > 0.5 ? state.vowel : (o < 0.5 ? "base" : LADDER[Math.round(o)]);
-  } else {
-    state.shape = "base";
-  }
-
-  // a little life in the "camera": slow drift, plus a small nod with louder speech
-  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 2 + (o / 3) * 3 * Math.sin(t * 6), r = Math.sin(t * 0.29) * 0.25;
+  // slow handheld-camera drift, plus a slight nod while she speaks
+  const o = Math.min(1, state.talk * 2);
+  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 2 + o * 2.5 * Math.sin(t * 5), r = Math.sin(t * 0.29) * 0.25;
   cam.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg) scale(1.03)`;
 
+  loopTick();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
