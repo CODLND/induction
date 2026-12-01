@@ -693,13 +693,26 @@ function initCompare(cmp, intro) {
     cmp.classList.toggle("hide-a", pos > 88);
   };
   const fromEvent = e => { const r = cmp.getBoundingClientRect(); return v ? (e.clientY - r.top) / r.height * 100 : (e.clientX - r.left) / r.width * 100; };
+  // Drag: follow the pointer on the whole window until it's released, so the line keeps
+  // tracking even if the browser drops pointer capture or the pointer leaves the photo.
+  let dragId = null;
+  const move = e => { if (e.pointerId === dragId) { set(fromEvent(e)); e.preventDefault(); } };
+  const end = e => {
+    if (e.pointerId !== dragId) return;
+    dragId = null; cmp.classList.remove("dragging");
+    removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+  };
   cmp.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
     cancelAnimationFrame(anim); anim = -1;
-    cmp.setPointerCapture(e.pointerId); cmp.classList.add("dragging"); set(fromEvent(e)); e.preventDefault();
+    dragId = e.pointerId;
+    try { cmp.setPointerCapture(e.pointerId); } catch {}
+    cmp.classList.add("dragging"); set(fromEvent(e)); e.preventDefault();
+    addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   });
-  cmp.addEventListener("pointermove", e => { if (cmp.hasPointerCapture(e.pointerId)) set(fromEvent(e)); });
-  const end = () => cmp.classList.remove("dragging");
-  cmp.addEventListener("pointerup", end); cmp.addEventListener("pointercancel", end);
+  // never start the browser's own image drag or text selection
+  cmp.addEventListener("dragstart", e => e.preventDefault());
+  cmp.addEventListener("selectstart", e => e.preventDefault());
   cmp.addEventListener("keydown", e => {
     const k = { ArrowLeft: -5, ArrowUp: -5, ArrowRight: 5, ArrowDown: 5, Home: -100, End: 100 }[e.key];
     if (k != null) { cancelAnimationFrame(anim); anim = -1; set(pos + k); e.preventDefault(); e.stopPropagation(); }
@@ -764,6 +777,8 @@ function viewDisplay() {
     document.title = pageName(p) + " · Then & Now";
     const json = JSON.stringify(p);
     if (json === shownJson) return;
+    // don't swap the slide out from under someone who is dragging the line
+    if ($(".cmp.dragging", stage)) { clearTimeout(render.t); render.t = setTimeout(render, 400); return; }
     const sameP = cur && cur.dataset.id === p.id;
     shownJson = json;
     const old = cur;
