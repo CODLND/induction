@@ -212,6 +212,22 @@ dialog.modal::backdrop { background: rgba(15,23,42,.45); backdrop-filter: blur(4
 .L-snap .cards { position: absolute; inset: 0; display: flex; gap: 32px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; }
 .L-snap .cards::-webkit-scrollbar { display: none; }
 .L-snap .line { position: absolute; left: 0; right: 0; top: calc(var(--imgh) + 34px); height: 2px; background: var(--s-line); }
+/* more than five moments: soft edges + round arrows to scroll */
+.L-snap .cards { scroll-behavior: smooth; }
+.L-snap .track.fade-r .cards { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+.L-snap .track.fade-l .cards { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%); mask-image: linear-gradient(90deg, transparent, #000 14%); }
+.L-snap .track.fade-l.fade-r .cards { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.snap-nav { position: absolute; top: calc(var(--imgh) / 2); z-index: 3; width: 80px; height: 80px; margin-top: -40px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff;
+  background: var(--accent); border: 4px solid color-mix(in srgb, #fff 22%, transparent); background-clip: padding-box;
+  box-shadow: 0 14px 40px rgba(0,0,0,.35), 0 0 0 10px color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: opacity .3s, transform .2s var(--ease), background .2s, color .2s; }
+.snap-nav svg { width: 38px; height: 38px; stroke-width: 2.4; }
+.snap-nav:hover { filter: brightness(1.12); transform: scale(1.07); }
+.snap-nav:active { transform: scale(.96); }
+.snap-nav.prev { left: -40px; } .snap-nav.next { right: -40px; }
+.snap-nav[hidden] { display: grid !important; opacity: 0; pointer-events: none; transform: scale(.8); }
+.snap-count { position: absolute; right: 0; bottom: -46px; font-size: 18px; font-weight: 600; letter-spacing: .08em; color: var(--s-muted); font-variant-numeric: tabular-nums; }
 .snap { flex: 0 0 var(--cw); scroll-snap-align: start; display: flex; flex-direction: column; position: relative; }
 .snap .snap-img { position: relative; height: var(--imgh); border-radius: 20px; overflow: hidden; background: var(--s-card); flex: 0 0 auto; }
 .snap .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); margin: 26px 0 26px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 22%, var(--s-bg)); position: relative; z-index: 1; flex: 0 0 auto; }
@@ -664,7 +680,10 @@ const RENDER = {
         <div class="snap-img">${imgTag(it.img, it.title)}</div><div class="dot"></div>
         ${it.year ? `<div class="yr">${esc(it.year)}</div>` : ""}${it.title ? `<h3>${esc(it.title)}</h3>` : ""}${it.text ? `<p>${esc(it.text)}</p>` : ""}
       </article>`).join("");
-    return `<div class="L-snap">${secHead(p)}<div class="track" style="--cw:${cw}px;--imgh:${imgh}px"><div class="line rv" style="--d:1"></div><div class="cards">${cards}</div></div></div>`;
+    const more = n > vis;
+    const nav = more ? `<button type="button" class="snap-nav prev" aria-label="Earlier moments" hidden>${icon("left")}</button>
+      <button type="button" class="snap-nav next" aria-label="Later moments">${icon("right")}</button><div class="snap-count" aria-live="polite"></div>` : "";
+    return `<div class="L-snap">${secHead(p)}<div class="track ${more ? "fade-r" : ""}" style="--cw:${cw}px;--imgh:${imgh}px" data-vis="${vis}" data-n="${n}"><div class="line rv" style="--d:1"></div><div class="cards">${cards}</div>${nav}</div></div>`;
   },
 };
 
@@ -678,7 +697,29 @@ function renderSlide(stage, p, opts = {}) {
   hydrate(el);
   const cmp = $(".cmp", el);
   if (cmp) initCompare(cmp, opts.intro);
+  const track = $(".L-snap .track", el);
+  if (track && $(".snap-nav", track)) initSnapScroll(track);
   return el;
+}
+
+/* Snapshots with more than five moments: round arrows scroll one moment at a time */
+function initSnapScroll(track) {
+  const cards = $(".cards", track), prev = $(".snap-nav.prev", track), next = $(".snap-nav.next", track), count = $(".snap-count", track);
+  const vis = +track.dataset.vis, n = +track.dataset.n;
+  const step = () => { const c = cards.children; return c.length > 1 ? c[1].offsetLeft - c[0].offsetLeft : cards.clientWidth; };
+  const update = () => {
+    const max = cards.scrollWidth - cards.clientWidth;
+    const atStart = cards.scrollLeft <= 2, atEnd = cards.scrollLeft >= max - 2;
+    prev.hidden = atStart; next.hidden = atEnd;
+    track.classList.toggle("fade-l", !atStart); track.classList.toggle("fade-r", !atEnd);
+    const first = Math.round(cards.scrollLeft / (step() || 1)) + 1;
+    count.textContent = `${first}–${Math.min(n, first + vis - 1)} of ${n}`;
+  };
+  const go = dir => e => { e.stopPropagation(); cards.scrollBy({ left: dir * step(), behavior: "smooth" }); };
+  prev.addEventListener("click", go(-1)); next.addEventListener("click", go(1));
+  [prev, next].forEach(b => b.addEventListener("pointerdown", e => e.stopPropagation()));
+  cards.addEventListener("scroll", update, { passive: true });
+  requestAnimationFrame(update);
 }
 
 /* The draggable before/after line */
@@ -1066,7 +1107,7 @@ function startEditor() {
               <div class="row2" style="grid-template-columns:90px 1fr"><input class="input" data-path="items.${i}.year" value="${esc(it.year)}" placeholder="Year"><input class="input" data-path="items.${i}.title" value="${esc(it.title)}" placeholder="Title"></div>
               <textarea class="textarea" data-path="items.${i}.text" rows="2" placeholder="Short description">${esc(it.text)}</textarea></div></div>`).join("")}</div>
           <div class="rep-add"><button type="button" class="btn sm" data-rep="add" data-list="items">${icon("plus")}Add moment</button><button type="button" class="btn sm primary" data-act="multi">${icon("upload")}Add from photos</button></div>
-          <p class="hint">Five moments fit on screen. With more, the timeline scrolls sideways.</p></div>`;
+          <p class="hint">Five moments fit on screen. With more, round arrows appear on the timeline to scroll through them.</p></div>`;
       }
     }
     return "";
