@@ -19,5 +19,13 @@ service cloud.firestore {
     match /hc_progress/{slot} {
       allow read, write: if slot in ['0', '1', '2', '3'];
     }
+
+    // Then & Now showcase (showcase.html): pages and their uploaded photos
+    match /sc_pages/{id} {
+      allow read, write: if true;
+    }
+    match /sc_images/{id} {
+      allow read, write: if true;
+    }
   }
 }
