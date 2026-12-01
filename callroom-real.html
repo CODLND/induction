@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<title>Video Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  CALL ROOM (REALISTIC) — a pretend video call with a realistic Mdm Chen who talks through an ElevenLabs Agent.
+
+  How it works:
+  - REALISTIC VERSION of callroom.html: a masked, realistic Mdm Chen. Her mouth is hidden by the mask, so the page
+    simply loops an 8-second video of natural movement (realistic/listening.mp4) that joins up seamlessly.
+  - ElevenLabs' browser SDK handles the microphone, her voice and turn-taking; the green border shows when she speaks.
+
+  Set-up: the page opens on a presenter screen that asks for the Agent ID; "Ready the call screen" then shows the call,
+  and "Join call" connects. Settings (toolbar) returns to the presenter screen.
+  The Agent ID is never saved: not in the page, the link, or the browser. It lives only in this open tab and is
+  forgotten when the tab is closed or refreshed. Names, title and captions are remembered in this browser.
+  Names can also go in the link: callroom.html?name=Mdm%20Chen&title=Home%20visit
+  Keyboard: M = mute room mic, C = captions, F = full screen, H = hide toolbar, P = preview talking (no audio).
+-->
+<script type="importmap">
+{ "imports": {
+  "@elevenlabs/client": "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.36.1/+esm"
+} }
+</script>
+<style>
+  :root {
+    --bg: #111214; --bar: #1a1b1e; --tile: #232428; --tile-2: #2c2d32;
+    --text: #f2f3f5; --muted: #a3a6ad; --line: #34363c;
+    --speak: #2fd36b; --danger: #e5484d; --danger-600: #c93b40; --accent: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- layout ---------- */
+  .app { display: grid; grid-template-rows: 48px 1fr 76px; height: 100vh; height: 100dvh; }
+  .app.toolbar-hidden { grid-template-rows: 48px 1fr 0; }
+  .app.toolbar-hidden .toolbar { opacity: 0; pointer-events: none; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--bg); font-size: 13px; color: var(--muted); }
+  .topbar .left, .topbar .right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topbar .title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .secure { width: 16px; height: 16px; color: var(--speak); flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; background: var(--tile); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--speak); box-shadow: 0 0 0 3px rgba(47,211,107,.2); }
+  .dot.wait { background: #f5a524; }
+
+  .stage { position: relative; padding: 8px 16px; min-height: 0; display: flex; align-items: center; justify-content: center; transition: padding-right .2s ease; }
+  /* transcript open: the call slides left to make room, like a meeting app's sidebar */
+  .stage.panel-open { padding-right: calc(min(360px, 90vw) + 32px); }
+  .stage.panel-open .self-tile { right: calc(min(360px, 90vw) + 44px); }
+  .tile { position: relative; background: var(--tile); border-radius: 12px; overflow: hidden; }
+  .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 3px solid transparent; transition: border-color .15s; pointer-events: none; }
+  .tile.speaking::after { border-color: var(--speak); }
+  .main-tile { width: 100%; max-width: calc((100dvh - 48px - 76px - 16px) * 16 / 9); aspect-ratio: 16 / 9; max-height: 100%; }
+  .app.toolbar-hidden .main-tile { max-width: calc((100dvh - 48px - 16px) * 16 / 9); }
+    .self-tile { position: absolute; right: 28px; top: 20px; width: clamp(140px, 18vw, 280px); aspect-ratio: 16 / 9; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 3; }
+  .self-tile video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  .self-tile .initials { position: absolute; inset: 0; display: grid; place-items: center; }
+  .self-tile .initials span { width: 52px; height: 52px; border-radius: 50%; background: #5b6cff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+  .self-tile.has-video .initials { display: none; }
+
+  .nametag { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.55); padding: 4px 10px 4px 8px; border-radius: 6px; font-size: 13px; font-weight: 500; z-index: 2; }
+  .nametag svg { width: 14px; height: 14px; }
+  .nametag .mic-off { color: var(--danger); display: none; }
+  .muted .nametag .mic-on { display: none; }
+  .muted .nametag .mic-off { display: block; }
+
+  .overlay-msg { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; pointer-events: none; }
+  .overlay-msg .box { background: rgba(0,0,0,.55); padding: 10px 16px; border-radius: 10px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .overlay-msg[hidden] { display: none; }
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .captions { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: 72%; text-align: center; z-index: 2; pointer-events: none; }
+  .captions span { display: inline; background: rgba(0,0,0,.72); color: #fff; font-size: clamp(15px, 1.6vw, 24px); line-height: 1.5; padding: 3px 10px; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .captions[hidden] { display: none; }
+
+  /* her "camera" is off until the call connects: show initials instead of the picture */
+  .main-tile.cam-off .cam, .main-tile.cam-off .lens { visibility: hidden; }
+  .cam { position: absolute; inset: 0; will-change: transform; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .camoff { position: absolute; inset: 0; display: none; place-items: center; }
+  .main-tile.cam-off .camoff { display: grid; }
+  .camoff span { width: clamp(80px, 12vw, 150px); aspect-ratio: 1; border-radius: 50%; background: #8b5cf6; display: grid; place-items: center; font-weight: 700; font-size: clamp(28px, 4vw, 52px); color: #fff; }
+
+  /* fake webcam feel: soft vignette + faint grain */
+  .lens { position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.28) 100%); }
+
+  /* ---------- toolbar ---------- */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--bar); transition: opacity .2s; }
+  .tb-group { display: flex; gap: 4px; align-items: center; }
+  .tb-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 68px; padding: 6px 8px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; font-size: 11px; color: #d7d9dd; }
+  .tb-btn:hover { background: var(--tile-2); }
+  .tb-btn svg { width: 22px; height: 22px; }
+  .tb-btn.off svg { color: var(--danger); }
+  .tb-btn.on svg { color: var(--speak); }
+  .tb-btn .alt { display: none; }
+  .tb-btn.off .main { display: none; }
+  .tb-btn.off .alt { display: block; }
+  .end-btn { background: var(--danger); border: 0; color: #fff; font-weight: 600; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .end-btn:hover { background: var(--danger-600); }
+  .end-btn.join { background: var(--speak); color: #06210f; }
+  .end-btn.join:hover { background: #26b85b; }
+
+  /* ---------- transcript side panel (facilitator) ---------- */
+  .panel { position: absolute; top: 8px; right: 16px; bottom: 8px; width: min(360px, 90vw); background: var(--bar); border: 1px solid var(--line); border-radius: 12px; z-index: 5; display: flex; flex-direction: column; }
+  .panel[hidden] { display: none; }
+  .panel header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .panel header button { background: transparent; border: 0; cursor: pointer; color: var(--muted); font-size: 20px; line-height: 1; }
+  .panel .log { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .panel .msg b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .panel .empty { color: var(--muted); }
+
+  /* ---------- presenter (admin) screen: covers the call screen until it is ready ---------- */
+  .admin { position: fixed; inset: 0; z-index: 20; padding: 16px; display: grid; place-items: center; overflow-y: auto;
+    background: radial-gradient(ellipse at top, #1d2230 0%, var(--bg) 60%); }
+  .admin[hidden] { display: none; }
+  .card { width: min(520px, 100%); background: var(--bar); border: 1px solid var(--line); border-radius: 16px; padding: 26px; }
+  .card .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #f5a524; background: rgba(245,165,36,.12); border: 1px solid rgba(245,165,36,.3); padding: 3px 10px; border-radius: 999px; margin-bottom: 12px; }
+  .card .badge svg { width: 13px; height: 13px; }
+  .card h2 { margin: 0 0 4px; font-size: 20px; }
+  .card h3 { margin: 18px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .id-row { display: flex; gap: 6px; margin-top: 5px; }
+  .id-row input { margin-top: 0 !important; flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; }
+  .id-row .btn { padding: 9px 12px; font-size: 13px; }
+  .err { color: #ff8b8f; font-size: 12.5px; margin-top: 6px; min-height: 1em; }
+  .err:empty { display: none; }
+  .field.invalid input { border-color: var(--danger); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  @media (max-width: 480px) { .two { grid-template-columns: 1fr; } }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .card p.sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .field { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .field input { display: block; width: 100%; margin-top: 5px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: var(--tile); padding: 9px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .btn:hover { background: var(--tile-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .hint code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+
+  .toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: #3a1d1f; border: 1px solid var(--danger); color: #ffd7d8; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 30; max-width: 90vw; }
+  .toast[hidden] { display: none; }
+
+  @media (max-width: 640px) {
+    .stage.panel-open { padding-right: 16px; }
+    .stage.panel-open .self-tile { right: 20px; }
+    .tb-btn { min-width: 48px; font-size: 0; }
+    .tb-btn span { display: none; }
+    .self-tile { right: 20px; top: 14px; width: 110px; }
+    .topbar .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="left">
+      <svg class="secure" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.8-4.8 1.4 1.4-6.2 6.2Z"/></svg>
+      <span class="title" id="meetingTitle">Home visit</span>
+    </div>
+    <div class="right">
+      <span class="pill hide-sm"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></span>
+      <span class="pill" id="timer">00:00</span>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="tile main-tile cam-off" id="agentTile">
+      <div class="cam" id="cam">
+        <video id="listenVid" src="realistic/listening.mp4" poster="realistic/base.jpg" muted loop playsinline preload="auto" aria-label="Video of the character"></video>
+      </div>
+      <div class="lens"></div>
+      <div class="camoff" aria-hidden="true"><span id="agentInitials">MC</span></div>
+      <div class="overlay-msg" id="agentOverlay" hidden><div class="box"><div class="spinner"></div><span id="agentOverlayText">Connecting…</span></div></div>
+      <div class="captions" id="captions" hidden><span id="captionText"></span></div>
+      <div class="nametag">
+        <svg class="mic-on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2Z"/></svg>
+        <span id="agentName">Mdm Chen</span>
+      </div>
+    </div>
+
+    <div class="tile self-tile" id="selfTile">
+      <video id="selfVideo" autoplay muted playsinline></video>
+      <div class="initials"><span id="selfInitials">YOU</span></div>
+      <div class="nametag">
+        <svg class="mic-on" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2Z"/></svg>
+        <svg class="mic-off" viewBox="0 0 24 24" fill="currentColor"><path d="m19 11h-2c0 .7-.2 1.4-.5 2l1.5 1.5c.6-1 1-2.2 1-3.5ZM15 11V5a3 3 0 0 0-5.9-.8L15 10.1V11ZM4.3 3 3 4.3l6 6V11a3 3 0 0 0 4.4 2.7l1.5 1.5A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.9V21h2v-3.1c1-.1 2-.5 2.8-1L19.7 21 21 19.7 4.3 3Z"/></svg>
+        <span id="selfName">Training room</span>
+      </div>
+    </div>
+
+    <aside class="panel" id="panel" hidden>
+      <header>Transcript <button id="closePanel" aria-label="Close transcript">×</button></header>
+      <div class="log" id="log"><div class="empty">The conversation will appear here.</div></div>
+    </aside>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tb-group">
+      <button class="tb-btn" id="muteBtn" title="Mute room mic (M)">
+        <svg class="main" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2Z"/></svg>
+        <svg class="alt" viewBox="0 0 24 24" fill="currentColor"><path d="m19 11h-2c0 .7-.2 1.4-.5 2l1.5 1.5c.6-1 1-2.2 1-3.5ZM15 11V5a3 3 0 0 0-5.9-.8L15 10.1V11ZM4.3 3 3 4.3l6 6V11a3 3 0 0 0 4.4 2.7l1.5 1.5A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.9V21h2v-3.1c1-.1 2-.5 2.8-1L19.7 21 21 19.7 4.3 3Z"/></svg>
+        <span class="lbl">Mute</span>
+      </button>
+      <button class="tb-btn off" id="videoBtn" title="Start / stop the room camera">
+        <svg class="main" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4Z"/></svg>
+        <svg class="alt" viewBox="0 0 24 24" fill="currentColor"><path d="M21 6.5l-4 4V7a1 1 0 0 0-1-1H9.8L21 17.2V6.5ZM3.3 2 2 3.3 4.7 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.2 0 .4-.1.6-.2l3.1 3.2 1.3-1.3L3.3 2Z"/></svg>
+        <span class="lbl">Start Video</span>
+      </button>
+    </div>
+    <div class="tb-group">
+      <button class="tb-btn" id="ccBtn" title="Captions (C)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm-8 7H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1Zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1Z"/></svg>
+        <span>Captions</span>
+      </button>
+      <button class="tb-btn" id="chatBtn" title="Transcript">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm-2 12H6v-2h12v2Zm0-3H6V9h12v2Zm0-3H6V6h12v2Z"/></svg>
+        <span>Transcript</span>
+      </button>
+      <button class="tb-btn" id="settingsBtn" title="Settings">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+        <span>Settings</span>
+      </button>
+      <button class="tb-btn" id="fsBtn" title="Full screen (F)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h5V3H3v7h2V5Zm9-2v2h5v5h2V3h-7Zm5 16h-5v2h7v-7h-2v5ZM5 14H3v7h7v-2H5v-5Z"/></svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+    <div class="tb-group">
+      <button class="end-btn join" id="callBtn">Join call</button>
+    </div>
+  </div>
+</div>
+
+<div class="admin" id="setup">
+  <form class="card" id="setupForm" autocomplete="off">
+    <span class="badge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9V7A5 5 0 0 0 7 7v2H5v13h14V9h-2Zm-8-2a3 3 0 0 1 6 0v2H9V7Zm4 10.7V19h-2v-1.3a2 2 0 1 1 2 0Z"/></svg>Presenter only</span>
+    <h2>Set up the call screen</h2>
+    <p class="sub">Enter the ElevenLabs Agent ID to get the call screen ready. Do this before you put the screen on the projector.</p>
+
+    <label class="field" id="agentField">ElevenLabs Agent ID
+      <span class="id-row">
+        <input id="fAgent" type="password" placeholder="agent_…" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+        <button type="button" class="btn" id="showIdBtn" aria-label="Show or hide the Agent ID">Show</button>
+      </span>
+      <span class="err" id="agentErr"></span>
+    </label>
+
+    <h3>On screen</h3>
+    <div class="two">
+      <label class="field">Character name
+        <input id="fName" placeholder="Mdm Chen">
+      </label>
+      <label class="field">Room tile name
+        <input id="fSelf" placeholder="Training room">
+      </label>
+    </div>
+    <label class="field">Meeting title (top-left)
+      <input id="fTitle" placeholder="Home visit">
+    </label>
+    <label class="check"><input type="checkbox" id="fCaptions"> Show captions of what she says</label>
+
+    <div class="row">
+      <button type="button" class="btn" id="backBtn" hidden>Back to call screen</button>
+      <button type="submit" class="btn primary" id="readyBtn">Ready the call screen</button>
+    </div>
+    <div class="hint">
+      The Agent ID is <b>not saved anywhere</b>. It is forgotten when you close or refresh this tab, so enter it again before each session.<br>
+      Find it in ElevenLabs → <b>Agents</b> → your agent, under the agent's name (starts with <code>agent_</code>).
+      The agent must be <b>public</b> (authentication off), with this site's address on its allowlist.
+      Open this page from your hosted <b>https</b> site, not as a file, or the browser will block the microphone.<br>
+      On the call screen: <b>P</b> preview talking · <b>M</b> mute · <b>C</b> captions · <b>F</b> full screen · <b>H</b> hide toolbar.
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const STORE_KEY = "callroom.settings.v1";
+const defaults = { agent: "", name: "Mdm Chen", self: "Training room", title: "Home visit", captions: false };
+function loadSettings() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch {}
+  delete saved.agent; // older versions saved the ID; never read it back
+  const s = { ...defaults, ...saved, agent: "" };
+  const q = new URLSearchParams(location.search);
+  if (q.has("agent")) { q.delete("agent"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "") + location.hash); }
+  if (q.get("name")) s.name = q.get("name");
+  if (q.get("self")) s.self = q.get("self");
+  if (q.get("title")) s.title = q.get("title");
+  if (q.get("captions")) s.captions = q.get("captions") === "1";
+  return s;
+}
+let settings = loadSettings();
+// saves names/title/captions only; the Agent ID is deliberately left out and kept in memory
+function saveSettings() { try { const { agent, ...rest } = settings; localStorage.setItem(STORE_KEY, JSON.stringify(rest)); } catch {} }
+saveSettings(); // rewrites any older saved settings without the ID
+function applySettings() {
+  $("agentName").textContent = settings.name || defaults.name;
+  $("agentInitials").textContent = (settings.name || defaults.name).split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  $("selfName").textContent = settings.self || defaults.self;
+  $("meetingTitle").textContent = settings.title || defaults.title;
+  document.title = settings.title || defaults.title;
+  const initials = (settings.self || "You").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  $("selfInitials").textContent = initials;
+  $("ccBtn").classList.toggle("on", settings.captions);
+  if (!settings.captions) $("captions").hidden = true;
+}
+const ID_PATTERN = /^agent_[A-Za-z0-9]+$/;
+function adminOpen() { return !$("setup").hidden; }
+function openSetup() {
+  $("fAgent").value = ""; $("fAgent").type = "password"; $("showIdBtn").textContent = "Show";
+  $("fAgent").placeholder = settings.agent ? "Already entered (paste a new one to replace)" : "agent_…";
+  $("fName").value = settings.name; $("fSelf").value = settings.self;
+  $("fTitle").value = settings.title; $("fCaptions").checked = settings.captions;
+  $("backBtn").hidden = !settings.agent;
+  setAgentError("");
+  $("setup").hidden = false; $("fAgent").focus();
+}
+function closeSetup() {
+  $("setup").hidden = true;
+  if (!conversation && !connecting) setStatus("Ready to join", "wait");
+  $("callBtn").focus();
+}
+function setAgentError(msg) { $("agentErr").textContent = msg; $("agentField").classList.toggle("invalid", !!msg); }
+$("fAgent").addEventListener("input", () => setAgentError(""));
+$("showIdBtn").addEventListener("click", () => {
+  const show = $("fAgent").type === "password";
+  $("fAgent").type = show ? "text" : "password"; $("showIdBtn").textContent = show ? "Hide" : "Show";
+});
+$("setupForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const newId = $("fAgent").value.trim();
+  if (!newId && !settings.agent) { setAgentError("Enter the Agent ID to continue."); $("fAgent").focus(); return; }
+  if (newId && !ID_PATTERN.test(newId)) { setAgentError("That doesn't look like an Agent ID. It should start with agent_"); $("fAgent").focus(); return; }
+  if (newId) settings.agent = newId;
+  $("fAgent").value = "";
+  settings.name = $("fName").value.trim() || defaults.name;
+  settings.self = $("fSelf").value.trim() || defaults.self; settings.title = $("fTitle").value.trim() || defaults.title;
+  settings.captions = $("fCaptions").checked;
+  saveSettings(); applySettings(); closeSetup();
+});
+$("backBtn").addEventListener("click", () => { $("fAgent").value = ""; closeSetup(); });
+$("settingsBtn").addEventListener("click", openSetup);
+applySettings();
+openSetup(); // the Agent ID is never remembered, so the presenter screen always comes first
+
+let toastTimer;
+function toast(msg) {
+  $("toast").textContent = msg; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 7000);
+}
+
+/* =====================================================================
+   THE CHARACTER — masked realistic Mdm Chen (realistic/listening.mp4)
+   Her mouth is behind the mask, so it isn't animated: the video of natural movement loops the whole time.
+   The 8-second clip is rendered from five stills by tools/render_realistic_loop.py (breathing under the mask
+   and two blinks) in front of a blurred HDB room, with every motion repeating exactly, so the loop joins up.
+   ===================================================================== */
+const cam = $("cam"), vid = $("listenVid");
+
+/* =====================================================================
+   ANIMATION: speaking level (for the green "speaking" border) and a little camera life
+   ===================================================================== */
+const state = { mode: "idle", level: 0, talk: 0 };
+let getAgentVolume = () => 0; // replaced when connected or previewing
+let getAgentFreq = () => null; // not needed for the masked version; kept so the call code stays the same
+
+let last = performance.now(), t = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
+
+  const raw = Math.min(1, Math.max(0, getAgentVolume()) * 2.4);
+  state.level += (raw - state.level) * (raw > state.level ? 0.55 : 0.25);
+  state.talk += ((state.level > 0.04 ? state.level : 0) - state.talk) * Math.min(1, dt * 18);
+
+  // slow handheld-camera drift, plus a gentle, slow nod while she speaks
+  // (nod: up to 1 px, about one every 2.4 s; drift: up to 1.2 px up and down)
+  const o = Math.min(1, state.talk * 2);
+  state.nod = (state.nod || 0) + (o - (state.nod || 0)) * Math.min(1, dt * 2); // ease the nod in and out
+  const x = Math.sin(t * 0.37) * 3, y = Math.sin(t * 0.53) * 1.2 + state.nod * 1 * Math.sin(t * 2.6), r = Math.sin(t * 0.29) * 0.25;
+  cam.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg) scale(1.03)`;
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* =====================================================================
+   CALL CONTROL (ElevenLabs Agent)
+   ===================================================================== */
+let conversation = null, connecting = false, micMuted = false, startedAt = 0, timerId = null, previewId = null;
+
+function setStatus(text, kind) {
+  $("statusText").textContent = text;
+  $("statusDot").className = "dot" + (kind ? " " + kind : "");
+}
+function setCallButton(inCall) {
+  const b = $("callBtn");
+  b.textContent = inCall ? "End" : "Join call";
+  b.classList.toggle("join", !inCall);
+}
+function startTimer() {
+  startedAt = Date.now(); clearInterval(timerId);
+  timerId = setInterval(() => {
+    const s = Math.floor((Date.now() - startedAt) / 1000);
+    $("timer").textContent = (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }, 500);
+}
+function stopTimer() { clearInterval(timerId); $("timer").textContent = "00:00"; }
+function overlay(text) { $("agentOverlay").hidden = !text; if (text) $("agentOverlayText").textContent = text; }
+
+function addLog(who, text) {
+  const log = $("log"); log.querySelector(".empty")?.remove();
+  const d = document.createElement("div"); d.className = "msg";
+  const b = document.createElement("b"); b.textContent = who; d.append(b, document.createTextNode(text));
+  log.append(d); log.scrollTop = log.scrollHeight;
+}
+/* Captions: her reply is shown a piece at a time (at most about two lines), paced to her speech.
+   The pacing clock only runs while she is speaking, so pauses hold the current piece. */
+const CAP_MAX = 84;   // characters per caption piece (about two lines)
+const CAP_CPS = 14;   // speaking pace, characters per second
+const cap = { queue: [], need: 0, spoken: 0, quietFor: 0, heard: false };
+function splitCaption(text) {
+  const pieces = [];
+  const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]+["'’”)\]]*|[^.!?…]+$/g) || [];
+  let cur = "";
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    if ((cur + " " + s).trim().length <= CAP_MAX) { cur = (cur + " " + s).trim(); continue; }
+    if (cur) pieces.push(cur);
+    cur = "";
+    if (s.length <= CAP_MAX) { cur = s; continue; }
+    for (const w of s.split(" ")) { // a long sentence: break between words
+      if (cur && (cur + " " + w).length > CAP_MAX) { pieces.push(cur); cur = w; }
+      else cur = (cur + " " + w).trim();
+    }
+  }
+  if (cur) pieces.push(cur);
+  return pieces;
+}
+function showCaption(text) {
+  if (!cap.need) cap.heard = false;
+  cap.queue.push(...splitCaption(text));
+  if (!cap.need) nextCaption();
+}
+function nextCaption() {
+  const piece = cap.queue.shift();
+  if (!piece) { cap.need = 0; $("captions").hidden = true; return; }
+  $("captionText").textContent = piece;
+  $("captions").hidden = !settings.captions;
+  cap.spoken = 0; cap.need = Math.max(1.3, piece.length / CAP_CPS);
+}
+function clearCaptions() { cap.queue = []; cap.need = 0; $("captions").hidden = true; }
+function tickCaptions(dt) {
+  if (!cap.need) return;
+  const speaking = state.mode === "speaking" || state.talk > 0.03;
+  if (speaking) {
+    cap.heard = true; cap.quietFor = 0; cap.spoken += dt;
+    if (cap.spoken >= cap.need) nextCaption();
+  } else if (cap.heard) {
+    cap.quietFor += dt;
+    if (cap.quietFor > 1.5) clearCaptions(); // she stopped or was interrupted
+  }
+}
+
+// highlight whoever is talking (agent tile when she speaks, room tile when the mic hears voices)
+let roomLevel = 0;
+setInterval(() => {
+  $("agentTile").classList.toggle("speaking", state.talk > 0.06);
+  if (conversation && !micMuted) {
+    let v = 0; try { v = conversation.getInputVolume(); } catch {}
+    roomLevel = roomLevel * 0.6 + v * 0.4;
+    $("selfTile").classList.toggle("speaking", roomLevel > 0.08 && state.talk < 0.06);
+  } else $("selfTile").classList.remove("speaking");
+  tickCaptions(0.1);
+}, 100);
+
+async function joinCall() {
+  if (connecting || conversation) return;
+  if (!settings.agent) { openSetup(); return; }
+  stopPreview();
+  connecting = true; setCallButton(true); overlay("Connecting…"); setStatus("Connecting…", "wait");
+  try {
+    const { Conversation } = await import("@elevenlabs/client");
+    conversation = await Conversation.startSession({
+      agentId: settings.agent,
+      connectionType: "webrtc",
+      onConnect: () => { overlay(""); showAgentVideo(true); setStatus("Connected", "live"); startTimer(); },
+      onDisconnect: () => endCall(true),
+      onError: (msg) => { console.error(msg); toast("Call error: " + msg); },
+      onModeChange: ({ mode }) => { state.mode = mode; },
+      onMessage: (m) => {
+        const isAgent = m.role ? m.role === "agent" : m.source === "ai";
+        addLog(isAgent ? settings.name : settings.self, m.message);
+        if (isAgent) showCaption(m.message);
+      },
+    });
+    getAgentVolume = () => { try { return conversation ? conversation.getOutputVolume() : 0; } catch { return 0; } };
+    getAgentFreq = () => (conversation ? conversation.getOutputByteFrequencyData() : null);
+    if (micMuted) conversation.setMicMuted(true);
+  } catch (err) {
+    console.error(err);
+    conversation = null; setCallButton(false); overlay(""); setStatus("Not connected");
+    const msg = String(err && err.message || err);
+    toast(/permission|NotAllowed/i.test(msg) ? "The browser blocked the microphone. Allow mic access (and open the page over https)." : "Couldn't start the call: " + msg);
+  } finally { connecting = false; }
+}
+async function endCall(fromRemote) {
+  const c = conversation; conversation = null;
+  getAgentVolume = () => 0; getAgentFreq = () => null; state.mode = "idle";
+  if (c && !fromRemote) { try { await c.endSession(); } catch {} }
+  setCallButton(false); overlay(""); setStatus("Call ended"); stopTimer();
+  clearCaptions();
+  showAgentVideo(false);
+  if (camStream) toggleVideo(); // leaving the call turns the room camera off too
+}
+// her picture only shows while connected (or during a presenter preview)
+function showAgentVideo(on) {
+  $("agentTile").classList.toggle("cam-off", !on);
+  if (on) vid.play().catch(() => {}); else vid.pause();
+}
+$("callBtn").addEventListener("click", () => (conversation || connecting) ? endCall(false) : joinCall());
+
+function toggleMute() {
+  micMuted = !micMuted;
+  $("muteBtn").classList.toggle("off", micMuted);
+  $("muteBtn").querySelector(".lbl").textContent = micMuted ? "Unmute" : "Mute";
+  $("selfTile").classList.toggle("muted", micMuted);
+  if (conversation) conversation.setMicMuted(micMuted);
+}
+$("muteBtn").addEventListener("click", toggleMute);
+
+// optional room camera for the small self-view tile
+let camStream = null;
+async function toggleVideo() {
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop()); camStream = null;
+    $("selfVideo").srcObject = null; $("selfTile").classList.remove("has-video");
+  } else {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+      $("selfVideo").srcObject = camStream; $("selfTile").classList.add("has-video");
+    } catch { toast("Couldn't open the camera."); }
+  }
+  const on = !!camStream;
+  $("videoBtn").classList.toggle("off", !on);
+  $("videoBtn").querySelector(".lbl").textContent = on ? "Stop Video" : "Start Video";
+}
+$("videoBtn").addEventListener("click", toggleVideo);
+
+function toggleCaptions() {
+  settings.captions = !settings.captions; saveSettings(); applySettings();
+}
+$("ccBtn").addEventListener("click", toggleCaptions);
+function setPanel(open) {
+  $("panel").hidden = !open;
+  $("stage").classList.toggle("panel-open", open);
+  $("chatBtn").classList.toggle("on", open);
+}
+$("chatBtn").addEventListener("click", () => setPanel($("panel").hidden));
+$("closePanel").addEventListener("click", () => setPanel(false));
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+}
+$("fsBtn").addEventListener("click", toggleFullscreen);
+
+/* --- preview: fake speech so you can check her look without a call --- */
+function startPreview() {
+  if (conversation) return;
+  stopPreview();
+  showAgentVideo(true);
+  const t0 = performance.now();
+  getAgentVolume = () => {
+    const t = (performance.now() - t0) / 1000;
+    if (t > 6) { stopPreview(); return 0; }
+    const syll = Math.max(0, Math.sin(t * 9.5) * 0.6 + Math.sin(t * 3.1) * 0.4);
+    const phrase = (t % 2.4) < 1.9 ? 1 : 0;
+    return syll * phrase * 0.38;
+  };
+  state.mode = "speaking";
+  clearCaptions();
+  showCaption("Hello ah, can hear me or not? Come, come, sit down first. Today I want to tell you about how last time we save money, okay?");
+  previewId = setTimeout(stopPreview, 6200);
+}
+function stopPreview() {
+  clearTimeout(previewId); previewId = null;
+  if (!conversation) { getAgentVolume = () => 0; state.mode = "idle"; showAgentVideo(false); }
+}
+
+// keyboard shortcuts (ignored while typing in the settings form)
+document.addEventListener("keydown", (e) => {
+  if (adminOpen()) { if (e.key === "Escape" && settings.agent) closeSetup(); return; }
+  if (e.target.closest("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "m") toggleMute();
+  else if (k === "c") toggleCaptions();
+  else if (k === "f") toggleFullscreen();
+  else if (k === "h") $("app").classList.toggle("toolbar-hidden");
+  else if (k === "p") startPreview();
+  else if (k === "escape") setPanel(false);
+});
+
+window.__callroom = { state, startPreview }; // handy for debugging in the console
+</script>
+</body>
+</html>
