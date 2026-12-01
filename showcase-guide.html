@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b6082">
+<title>Guide · Then &amp; Now</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand: #1b6082; --brand-700: #0f3a50; --brand-50: #e3eff4; --brand-100: #d6eaf3;
+    --ink: #0f172a; --text: #1e293b; --muted: #5b6b7a;
+    --line: #cfdbe0; --bg: #dde7eb; --surface: #f6f9fa; --surface-2: #ecf2f4;
+    --ok: #16a34a; --ok-50: #ecfdf3; --warn: #b45309; --warn-50: #fffbeb;
+    --r: 16px; --sh: 0 2px 6px rgba(15,23,42,.05), 0 10px 30px rgba(15,23,42,.08);
+    --font: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; font-family: var(--font); color: var(--text); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--brand); font-weight: 600; }
+  header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .hd { max-width: 1160px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--brand); display: grid; place-items: center; font-size: 18px; }
+  .hd b { color: var(--ink); font-size: 16px; } .hd span { color: var(--muted); font-size: 14px; }
+  .hd .sp { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--brand); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--line); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 24px 20px 80px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; }
+  nav.toc { position: sticky; top: 76px; align-self: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; box-shadow: var(--sh); font-size: 14px; }
+  nav.toc b { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px 6px; }
+  nav.toc a { display: block; padding: 6px 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
+  nav.toc a:hover { background: var(--brand-50); color: var(--brand-700); }
+  main { min-width: 0; }
+  .hero { background: linear-gradient(135deg, var(--brand) 0%, #2a7aa1 100%); color: #fff; border-radius: 22px; padding: 28px 30px; box-shadow: var(--sh); margin-bottom: 22px; }
+  .hero h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.02em; line-height: 1.15; }
+  .hero p { margin: 0; opacity: .92; font-size: 16px; max-width: 720px; }
+  .links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .links a { background: rgba(255,255,255,.16); color: #fff; padding: 8px 12px; border-radius: 10px; text-decoration: none; font-size: 14px; }
+  .links a:hover { background: rgba(255,255,255,.26); }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 26px; margin-bottom: 18px; box-shadow: var(--sh); }
+  h2 { margin: 0 0 4px; font-size: 21px; color: var(--ink); letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  h2 .n { width: 30px; height: 30px; border-radius: 50%; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 14px; flex: 0 0 auto; }
+  h3 { margin: 18px 0 6px; font-size: 16px; color: var(--ink); }
+  .lead { color: var(--muted); margin: 0 0 12px; }
+  ol, ul { padding-left: 22px; margin: 8px 0; } li { margin: 4px 0; }
+  kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+  .ui { font-weight: 700; color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--surface-2); }
+  .tip, .warn { border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 14px; }
+  .tip { background: var(--brand-50); border: 1px solid var(--brand-100); color: var(--brand-700); }
+  .warn { background: var(--warn-50); border: 1px solid #fde4b0; color: #7c4a03; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 2px 0 10px 42px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .card b { display: block; color: var(--ink); margin-bottom: 4px; }
+  .card p { margin: 0; font-size: 14px; color: var(--muted); }
+  figure.shot { margin: 14px 0 6px; }
+  figure.shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--sh); background: #fff; }
+  figure.shot a { display: block; cursor: zoom-in; }
+  figure.shot figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; }
+  figure.shot.narrow { max-width: 640px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+  .shots.phone { grid-template-columns: repeat(auto-fit, minmax(180px, 240px)); justify-content: center; }
+  .shots figure.shot { margin: 6px 0; }
+  .tl { list-style: none; padding: 0; margin: 10px 0; border-left: 3px solid var(--brand-100); }
+  .tl li { position: relative; padding: 2px 0 12px 20px; margin: 0; }
+  .tl li::before { content: ""; position: absolute; left: -8px; top: 7px; width: 13px; height: 13px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--surface); }
+  .tl b.when { display: inline-block; min-width: 92px; color: var(--brand-700); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+  td code { word-break: break-all; }
+  .prompt { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 10px; padding: 12px 14px; margin: 10px 0; font-size: 14px; color: var(--text); white-space: pre-line; }
+  .prompt small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 10px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav.toc { position: static; } .hd span { display: none; } section { padding: 18px; } .hero { padding: 22px; } .hero h1 { font-size: 24px; } }
+  @media print { header, nav.toc { display: none; } .wrap { display: block; } section, .hero { box-shadow: none; break-inside: avoid; } body { background: #fff; } }
+  .shots.side { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); align-items: start; }
+  .shots.side.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+  .shots.side ul ul { margin: 2px 0; }
+  @media (max-width: 860px) { .shots.side, .shots.side.wide { grid-template-columns: 1fr; } .shots.side figure.shot { max-width: 420px; } }
+  .lay { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 8px; }
+  .lay figure.shot { margin: 0; }
+  .lay h3:first-child { margin-top: 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-700); background: var(--brand-50); border: 1px solid var(--brand-100); border-radius: 999px; padding: 2px 9px; margin-right: 6px; }
+  .bar-shot { max-width: 560px; margin: 12px auto 4px; }
+  .bar-shot img { background: #000 !important; }
+  @media (max-width: 860px) { .lay { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .hd .hide-phone { display: none; } }
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <div class="logo">🖼️</div><b>Then &amp; Now guide</b><span>Showcase pages</span>
+  <div class="sp"></div>
+  <a class="btn ghost" href="index.html">Induction Hub</a>
+  <a class="btn ghost hide-phone" href="showcase.html?view=edit">Open the editor</a>
+  <a class="btn" href="showcase.html">Open the display</a>
+</div></header>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <b>Contents</b>
+    <a href="#overview">What it does</a>
+    <a href="#quick">Quick start</a>
+    <a href="#display">The display screen</a>
+    <a href="#editor">The editor</a>
+    <a href="#pages">Pages and versions</a>
+    <a href="#compare">Before / After</a>
+    <a href="#hero">Full-screen</a>
+    <a href="#split">Split story</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#snapshots">Snapshots</a>
+    <a href="#style">Text and style</a>
+    <a href="#photos">Photo tips</a>
+    <a href="#ideas">Ideas for using it</a>
+    <a href="#setup">Setup and access</a>
+    <a href="#trouble">Troubleshooting</a>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <h1>Showing our past and present with Then &amp; Now</h1>
+      <p>Build one-screen pages about the organisation's history: before-and-after photos with a line you drag to compare, full-screen photos, photo galleries and timelines. Make as many pages as you like, then choose which one a display screen shows from a dropdown.</p>
+      <div class="links">
+        <a href="https://codlnd.github.io/induction/showcase.html">🖥 Open the display</a>
+        <a href="https://codlnd.github.io/induction/showcase.html?view=edit">✏️ Open the editor</a>
+        <a href="https://codlnd.github.io/induction/">🎓 Induction Hub</a>
+        <a href="#quick">⚡ Quick start</a>
+      </div>
+    </div>
+
+    <section id="overview">
+      <h2><span class="n">i</span>What it does</h2>
+      <p class="lead">Then &amp; Now has two parts: an <b>editor</b> where admins build pages, and a <b>display</b> for the screen or projector that people look at.</p>
+      <figure class="shot"><a href="guide-img/showcase-display.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-display.jpg" width="2720" height="1640" alt="The display screen showing a Before / After page: the title Our neighbourhood on the left, and on the right a photo split by a white line with a round handle, labelled 1965 on the left and Today on the right. A control bar at the top has a page dropdown, previous and next buttons, an auto-play menu, full screen and edit buttons." loading="lazy"></a><figcaption>The display screen. Drag the white line to move between the past and the present.</figcaption></figure>
+      <div class="grid">
+        <div class="card"><b>↔️ Before / After</b><p>Two photos of the same place, one on top of the other. Drag the line to reveal then or now.</p></div>
+        <div class="card"><b>🌄 Full-screen</b><p>One big photo behind a headline, with up to four key numbers.</p></div>
+        <div class="card"><b>📖 Split story</b><p>A photo on one half of the screen and a longer story on the other.</p></div>
+        <div class="card"><b>🖼 Gallery</b><p>A grid of photos with captions. Click one on the display to see it full screen.</p></div>
+        <div class="card"><b>🕰 Snapshots</b><p>A timeline of moments, each with a year, a title, a photo and a short description.</p></div>
+        <div class="card"><b>🖥 Display</b><p>Pick a page from a dropdown, step through pages, or let them play automatically.</p></div>
+      </div>
+      <div class="tip">🔗 <b>Addresses:</b> the display is <a href="https://codlnd.github.io/induction/showcase.html">codlnd.github.io/induction/showcase.html</a> and the editor is <a href="https://codlnd.github.io/induction/showcase.html?view=edit">…/showcase.html?view=edit</a>. Both are also on the <a href="https://codlnd.github.io/induction/">Induction Hub</a> under the <b>Then &amp; Now</b> tile. Changes save automatically and appear on every open display within a second or two.</div>
+    </section>
+
+    <section id="quick">
+      <h2><span class="n">⚡</span>Quick start</h2>
+      <ol class="steps">
+        <li>Open the <a href="showcase.html?view=edit">editor</a>. To see an example of every layout first, click <span class="ui">✨ Add sample pages</span> at the bottom left.</li>
+        <li>Click <span class="ui">+ New</span> and pick a layout, for example <b>Before / After</b>.</li>
+        <li>Type a title. The preview in the middle updates as you type.</li>
+        <li>Click or drag photos onto the image boxes on the right: the past photo under <b>Before</b> and today's photo under <b>After</b>.</li>
+        <li>Give the page a short <b>Name in the display menu</b>, for example "Headquarters". This is what people pick from the dropdown.</li>
+        <li>Click <span class="ui">Open display</span> (top right), choose your page from the dropdown and press <kbd>F</kbd> for full screen.</li>
+      </ol>
+      <div class="tip">💡 Once you're happy with one page, use <b>Duplicate</b> in the page list to make the next one in the same style. Then change only the photos and text.</div>
+    </section>
+
+    <section id="display">
+      <h2><span class="n">1</span>The display screen</h2>
+      <p class="lead">Open <code>showcase.html</code> on the screen, TV or projector. A control bar floats at the top.</p>
+      <figure class="shot bar-shot"><img src="guide-img/showcase-bar.jpg" width="1096" height="100" alt="The display control bar: a previous arrow, a page dropdown showing Sample · Before / After, a next arrow, an Auto: off menu, a full screen button and an edit button." loading="lazy"></figure>
+      <table>
+        <tr><th>Control</th><th>What it does</th></tr>
+        <tr><td><span class="ui">Page dropdown</span></td><td>Choose which page the screen shows. Pages appear in the same order as in the editor.</td></tr>
+        <tr><td><span class="ui">‹ ›</span> or <kbd>←</kbd> <kbd>→</kbd></td><td>Go to the previous or next page. A presentation clicker works too (<kbd>Page Up</kbd> / <kbd>Page Down</kbd>), and so does <kbd>Space</kbd>.</td></tr>
+        <tr><td><span class="ui">Auto</span></td><td>Move through all pages every 10, 20, 30 or 60 seconds. A thin bar along the bottom shows when the next page is coming. Good for a lobby screen.</td></tr>
+        <tr><td><span class="ui">⛶</span> or <kbd>F</kbd></td><td>Full screen on or off.</td></tr>
+        <tr><td><span class="ui">✎</span></td><td>Opens the editor in a new tab, on the page you're looking at.</td></tr>
+      </table>
+      <ul>
+        <li>The control bar and mouse pointer <b>hide after 3 seconds</b> without movement. Move the mouse to bring them back.</li>
+        <li>Each screen <b>remembers its page</b> and its auto-play setting, so it shows the same thing after a restart.</li>
+        <li>When someone edits the page in the editor, the screen <b>updates by itself</b>. No need to reload.</li>
+        <li>On a Before / After page, the line <b>sweeps gently</b> once when the page appears, so people can see it moves.</li>
+        <li>To link straight to one page, copy the <b>Display link</b> under the preview in the editor. It looks like <code>showcase.html?page=…</code>.</li>
+      </ul>
+      <div class="tip">💡 Pages are designed for a 16:9 widescreen. On other screen shapes they keep their layout and show thin black bars at the edges.</div>
+    </section>
+
+    <section id="editor">
+      <h2><span class="n">2</span>The editor</h2>
+      <p class="lead">Open it from the ✎ button on the display, the 🖼️ tile on the Induction Hub, or <code>showcase.html?view=edit</code>.</p>
+      <figure class="shot"><a href="guide-img/showcase-editor.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-editor.jpg" width="2720" height="1640" alt="The editor: a list of pages with thumbnails on the left, a large preview of the selected Before / After page in the middle with its display link underneath, and on the right the settings: page name, layout choices and text boxes." loading="lazy"></a><figcaption>Pages on the left, a live preview in the middle, and the settings for the selected page on the right.</figcaption></figure>
+      <div class="grid">
+        <div class="card"><b>Left: Pages</b><p>Every page, with a small picture of it. Click one to edit it.</p></div>
+        <div class="card"><b>Middle: Preview</b><p>Exactly what the display shows. You can drag the comparison line here too.</p></div>
+        <div class="card"><b>Right: Settings</b><p>Name, layout, text, photos and style for the selected page.</p></div>
+      </div>
+      <p>There's no Save button. Changes save half a second after you stop typing. The note at the top right says <b>Saving…</b>, then <b>All changes saved</b>.</p>
+    </section>
+
+    <section id="pages">
+      <h2><span class="n">3</span>Pages and versions</h2>
+      <div class="shots side">
+        <figure class="shot"><a href="guide-img/showcase-pages.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-pages.jpg" width="544" height="890" alt="The page list: five sample pages with thumbnails. Hovering over the Gallery page shows buttons to move it up or down, duplicate it and delete it." loading="lazy"></a><figcaption>Hover over a page for its buttons.</figcaption></figure>
+        <div>
+          <h3>Make a new page</h3>
+          <p>Click <span class="ui">+ New</span> and choose a layout. You can switch layouts later from <b>Layout</b> on the right. The text you've typed carries over.</p>
+          <figure class="shot narrow"><a href="guide-img/showcase-new.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-new.jpg" width="1120" height="1008" alt="The New page window with five layouts to choose from: Before / After, Full-screen, Split story, Gallery and Snapshots, each with a small picture and a one-line description." loading="lazy"></a></figure>
+          <h3>Page buttons</h3>
+          <ul>
+            <li><b>↑ ↓</b> change the order. This is the order in the display dropdown and for auto-play.</li>
+            <li><b>Duplicate</b> makes a copy to start a new version, for example the same design for a different building or department.</li>
+            <li><b>Delete</b> removes the page. Photos that no other page uses are deleted with it. There's no undo.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare">
+      <h2><span class="n">4</span>Before / After</h2>
+      <p class="lead">The signature layout. Two photos sit on top of each other, and a line with a round handle shows the past on one side and the present on the other.</p>
+      <div class="lay">
+        <div>
+          <figure class="shot"><a href="guide-img/showcase-compare-overlay.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-compare-overlay.jpg" width="1264" height="712" alt="A Before / After page with the line running across instead of down: the past photo above it and the present below. The title sits in a frosted glass box over the photo." loading="lazy"></a><figcaption>The same page with the line going top to bottom and the text over the photo.</figcaption></figure>
+          <h3>Options</h3>
+          <table>
+            <tr><th>Setting</th><th>Choices</th></tr>
+            <tr><td>Labels</td><td>The words in the corners, for example <i>1965</i> and <i>Today</i>. Leave them blank to hide them.</td></tr>
+            <tr><td>Direction</td><td><b>Left ↔ right</b> (the line runs down the photo) or <b>Top ↕ bottom</b> (the line runs across).</td></tr>
+            <tr><td>Starting position</td><td>Where the line sits when the page opens: 50% is the middle.</td></tr>
+            <tr><td>Vintage tint</td><td>Gives the past photo a warm, old-photo tone. Useful when the old photo is a slightly faded colour photo.</td></tr>
+            <tr><td>Text position</td><td><b>Left</b> or <b>Right</b> of the photo, <b>Over photo</b> (a frosted box with the photo full screen), or <b>Hidden</b> (just the photos).</td></tr>
+            <tr><td>Swap before and after</td><td>One click to swap the two photos if you put them in the wrong boxes.</td></tr>
+          </table>
+        </div>
+        <figure class="shot"><a href="guide-img/showcase-insp-compare.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-insp-compare.jpg" width="784" height="1528" alt="The Before / After settings: two photo boxes labelled Before (past) and After (present) with label boxes underneath, a Swap button, then Direction, Starting position, Vintage tint and Text position." loading="lazy"></a><figcaption>The Before / After settings.</figcaption></figure>
+      </div>
+      <div class="tip">💡 The effect works best when both photos are taken <b>from the same spot, at the same angle</b>. Before you take today's photo, find where the old one was taken from and match the view as closely as you can.</div>
+    </section>
+
+    <section id="hero">
+      <h2><span class="n">5</span>Full-screen</h2>
+      <div class="lay">
+        <figure class="shot"><a href="guide-img/showcase-layout-hero.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-layout-hero.jpg" width="2720" height="1532" alt="A full-screen photo of a city skyline with the headline Built for the next generation and three key numbers: 70 years, 4M+ people served, 12 offices." loading="lazy"></a></figure>
+        <div>
+          <p>One photo fills the screen, with a headline over it. Use it to open or close a set of pages, or for a single striking photo.</p>
+          <ul>
+            <li><b>Text position:</b> Left, Centre or Bottom.</li>
+            <li><b>Darken photo:</b> slide it up if the text is hard to read over a bright photo.</li>
+            <li><b>Key numbers:</b> add up to four, for example <i>70 · Years</i>. Leave them out if you don't need them.</li>
+            <li>The photo zooms out very slowly when the page appears, for a gentle sense of movement.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="split">
+      <h2><span class="n">6</span>Split story</h2>
+      <div class="lay">
+        <figure class="shot"><a href="guide-img/showcase-layout-split.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-layout-split.jpg" width="2720" height="1532" alt="A page split in two: an old sepia photo on the left half, and on a light right half the heading The first office in a classic serif font, with a subtitle and two short paragraphs." loading="lazy"></a></figure>
+        <div>
+          <p>A photo on one half and text on the other. Use it when a photo needs a longer story: who's in it, what was happening, why it mattered.</p>
+          <ul>
+            <li><b>Image side:</b> Left or Right. Alternating between pages makes a sequence feel less repetitive.</li>
+            <li>Press <kbd>Enter</kbd> in the <b>Story</b> box to start a new paragraph.</li>
+            <li>Key numbers work here too.</li>
+            <li>This example uses the <b>Light</b> theme and the <b>Classic serif</b> title font.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <h2><span class="n">7</span>Gallery</h2>
+      <figure class="shot"><a href="guide-img/showcase-layout-gallery.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-layout-gallery.jpg" width="2720" height="1532" alt="A gallery page titled Moments that shaped us: one large photo on the left captioned Opening day, and four smaller photos on the right, each with a caption." loading="lazy"></a><figcaption>With "First photo larger" on, the first photo takes up a big square and the rest fill in around it.</figcaption></figure>
+      <div class="lay">
+        <div>
+          <ul>
+            <li>Click <span class="ui">Add photos</span> and select <b>several photos at once</b>. Each one becomes an item you can caption.</li>
+            <li>Use the ↑ ↓ buttons on an item to change the order. The first photo is the large one.</li>
+            <li>Up to <b>9 photos</b> fit well on one screen. The grid arranges itself to suit the number.</li>
+            <li>On the display, <b>click any photo</b> to open it full screen. Use <kbd>←</kbd> <kbd>→</kbd> to browse and <kbd>Esc</kbd> to close.</li>
+          </ul>
+          <figure class="shot"><a href="guide-img/showcase-lightbox.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-lightbox.jpg" width="2720" height="1640" alt="A gallery photo opened full screen on a dark background, with its caption underneath and arrows to move to the previous or next photo." loading="lazy"></a><figcaption>A photo opened from the gallery on the display.</figcaption></figure>
+        </div>
+        <figure class="shot"><a href="guide-img/showcase-insp-gallery.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-insp-gallery.jpg" width="784" height="1528" alt="The gallery settings: a list of photos, each with a thumbnail, a caption box and buttons to move or remove it, then an Add photos button." loading="lazy"></a><figcaption>The gallery's photo list.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="snapshots">
+      <h2><span class="n">8</span>Snapshots</h2>
+      <figure class="shot"><a href="guide-img/showcase-layout-snapshots.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-layout-snapshots.jpg" width="2720" height="1532" alt="A timeline page titled Our journey: five photos in a row from 1955 to 2026, joined by a line with a dot under each, and each with a year, a title and a short description." loading="lazy"></a><figcaption>A timeline from the founding to today.</figcaption></figure>
+      <ul>
+        <li>Each <b>moment</b> has a photo, a year, a title and a sentence or two.</li>
+        <li><span class="ui">Add moment</span> adds an empty one. <span class="ui">Add from photos</span> creates one moment per photo you select.</li>
+        <li>If a photo's file name contains a year, such as <code>office-1987.jpg</code>, that year fills in automatically.</li>
+        <li><b>Five moments</b> fit on the screen. With more, the timeline scrolls sideways on the display.</li>
+        <li>Put the moments in date order with the ↑ ↓ buttons.</li>
+      </ul>
+    </section>
+
+    <section id="style">
+      <h2><span class="n">9</span>Text and style</h2>
+      <div class="shots side wide">
+        <figure class="shot"><a href="guide-img/showcase-insp-text.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-insp-text.jpg" width="784" height="1528" alt="The top of the settings panel: Name in the display menu, the five layout choices, and the Text boxes: Small heading, Title, Subtitle and Story." loading="lazy"></a></figure>
+        <div>
+          <h3>Text (every layout)</h3>
+          <table>
+            <tr><th>Box</th><th>Shows as</th></tr>
+            <tr><td>Small heading</td><td>Short coloured words above the title, for example <i>THEN &amp; NOW</i> or <i>WHERE IT BEGAN</i>.</td></tr>
+            <tr><td>Title</td><td>The big heading. It shrinks automatically when it's long, but short titles look best.</td></tr>
+            <tr><td>Subtitle</td><td>One line that sets the scene.</td></tr>
+            <tr><td>Story</td><td>A few sentences (not on Gallery or Snapshots). Press <kbd>Enter</kbd> for a new paragraph.</td></tr>
+          </table>
+          <p>Leave any box empty to hide it.</p>
+          <h3>Style</h3>
+          <ul>
+            <li><b>Theme:</b> Dark (best on screens and in dim rooms) or Light (warm off-white).</li>
+            <li><b>Title font:</b> Modern, or Classic serif for a heritage feel.</li>
+            <li><b>Accent colour:</b> the colour of the small heading, timeline dots and lines. Pick a swatch, or the rainbow circle for any colour.</li>
+          </ul>
+          <div class="tip">💡 For a set of pages shown together, keep the theme and font the same and change only the accent colour. The set will look like one series.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="photos">
+      <h2><span class="n">10</span>Photo tips</h2>
+      <ul>
+        <li><b>Add a photo</b> by clicking an image box or dragging a photo file onto it. Hover over a photo to <b>replace</b> or <b>remove</b> it.</li>
+        <li><b>Any size is fine.</b> Photos are shrunk and compressed in your browser before saving (to about half a megabyte), so large phone or camera photos upload quickly.</li>
+        <li><b>Landscape photos</b> work best. Photos are cropped to fill their space, so keep the important part near the middle.</li>
+        <li><b>Old prints:</b> scan them, or photograph them flat in good daylight without flash, then crop the edges before uploading.</li>
+        <li>Only use photos you're allowed to show, and take care with photos of identifiable people.</li>
+      </ul>
+    </section>
+
+    <section id="ideas">
+      <h2><span class="n">11</span>Ideas for using it</h2>
+      <div class="grid">
+        <div class="card"><b>Induction opener</b><p>A Full-screen page with the founding year and key numbers, then a Snapshots timeline of milestones.</p></div>
+        <div class="card"><b>Then &amp; now walk</b><p>One Before / After page per building, office or service counter. Duplicate the first page for each new place.</p></div>
+        <div class="card"><b>Lobby screen</b><p>Turn on <b>Auto: every 20s</b> so the screen cycles through every page on its own.</p></div>
+        <div class="card"><b>Interactive station</b><p>Put a touch screen or tablet on a table and let people drag the line and open gallery photos themselves.</p></div>
+        <div class="card"><b>Themed sets</b><p>Prefix page names, for example <i>HQ · Lobby</i> and <i>HQ · Counter</i>, so related pages sit together in the dropdown.</p></div>
+        <div class="card"><b>Our people</b><p>A Gallery of team photos across the decades, with names and years as captions.</p></div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <h2><span class="n">12</span>Setup and access</h2>
+      <ul>
+        <li>Pages and photos are stored in the same Firebase project as the other induction apps, in the <code>sc_pages</code> and <code>sc_images</code> collections.</li>
+        <li><b>One-time step:</b> the Firestore rules must include these collections. Paste <code>firestore.rules</code> into the Firebase console (<b>Firestore Database → Rules</b>) and click <b>Publish</b>. <code>SHOWCASE_SETUP.md</code> has the details.</li>
+        <li>To try it without touching the shared pages, add <code>?demo=1</code> to the address. Everything is then stored in your browser only.</li>
+        <li>To ask for a PIN before the editor opens, set <code>ADMIN_PIN</code> near the top of the script in <code>showcase.html</code>.</li>
+      </ul>
+      <div class="warn">⚠️ There's no login. Anyone with the link can open the editor and change or delete pages, and anyone can view the display. The PIN keeps casual visitors out but isn't real security, so don't put confidential photos or information on these pages.</div>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="n">?</span>Troubleshooting</h2>
+      <table>
+        <tr><th>What you see</th><th>What to do</th></tr>
+        <tr><td>"Permission denied by Firestore"</td><td>The rules haven't been published yet. See <a href="#setup">Setup and access</a>.</td></tr>
+        <tr><td>The editor says <b>Demo mode (this browser only)</b></td><td>The page couldn't reach the shared database, or <code>?demo=1</code> is in the address. Check your connection, remove <code>?demo=1</code> and reload. Pages made in demo mode stay in that browser.</td></tr>
+        <tr><td>A photo won't upload</td><td>Check it's an image file (JPG, PNG, WebP or HEIC where your browser supports it). Very unusual formats may not open. Save it as a JPG and try again.</td></tr>
+        <tr><td>The display shows an old version</td><td>It updates by itself within a few seconds. If it doesn't, reload the page (<kbd>F5</kbd>).</td></tr>
+        <tr><td>The control bar has disappeared</td><td>It hides when the mouse is still. Move the mouse, or press any key.</td></tr>
+        <tr><td>Text is hard to read on a Full-screen page</td><td>Raise <b>Darken photo</b>, or move the text to where the photo is plainer.</td></tr>
+        <tr><td>A page was deleted by mistake</td><td>There's no undo. Recreate it, and re-upload the photos if no other page used them.</td></tr>
+      </table>
+    </section>
+
+    <footer>Then &amp; Now · <a href="showcase.html">Open the display</a> · <a href="showcase.html?view=edit">Open the editor</a> · <a href="index.html">Induction Hub</a></footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('nav.toc a, a[href^="#"]').forEach(a => a.addEventListener("click", e => {
+  const id = a.getAttribute("href"); if (!id || id.length < 2) return;
+  const el = document.querySelector(id); if (!el) return;
+  e.preventDefault(); history.replaceState(null, "", id);
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+</script>
+</body>
+</html>

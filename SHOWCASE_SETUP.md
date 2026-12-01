@@ -8,6 +8,8 @@ pages, and a display screen shows whichever page you pick.
 | Display | `showcase.html` (or `showcase.html?page=<id>` for a specific page) | The screen or projector. Pick a page from the dropdown at the top |
 | Editor | `showcase.html?view=edit`, or the ✎ button on the display | Admins: create, edit, reorder and delete pages |
 
+For a step-by-step guide with screenshots, see [`showcase-guide.html`](showcase-guide.html) (also linked from the editor and the Induction Hub tile).
+
 ## One-time setup
 
 It uses the same Firebase project as `healthcare.html`. One step is needed:
