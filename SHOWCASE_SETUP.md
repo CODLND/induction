@@ -43,7 +43,8 @@ Every page also has a dark or light theme, an accent colour, and a choice of a m
   (for example `office-1987.jpg`) fills in the year on a Snapshot.
 - **Changes save automatically** and appear on any open display within a second or two.
 - **Duplicate** a page (the copy icon in the page list) to make a new version without starting over.
-- **Add sample pages** creates one example of each layout with illustrated placeholder pictures.
+- **Add sample pages** creates one example of each layout with illustrated placeholder pictures. The Snapshots
+  sample is a CPF history timeline (1955 to 2025). Samples that already exist are skipped, so delete one first to re-create it.
 
 ## Display tips
 

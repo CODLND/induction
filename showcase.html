@@ -1274,9 +1274,9 @@ function startEditor() {
 
   /* ---------- sample pages ---------- */
   $("#sampleBtn").onclick = async () => {
-    if (!await ask("Add sample pages?", "This adds five example pages (one for each layout) with illustrated placeholder pictures. Replace the text and pictures with your own, or delete them.", { ok: "Add samples" })) return;
+    if (!await ask("Add sample pages?", "This adds an example page for each layout, with illustrated placeholder pictures. Samples you already have are skipped, so to refresh one, delete it first. Replace the text and pictures with your own, or delete them.", { ok: "Add samples" })) return;
     const btn = $("#sampleBtn"); btn.disabled = true; status("Creating samples…", "saving");
-    try { await addSamples(createPage); toast("Sample pages added."); } catch (e) { showError(e); }
+    try { const have = new Set(pages.map(p => p.name)); if (["Before / After", "Full-screen", "Split story", "Gallery", "Snapshots"].every(n => have.has("Sample · " + n))) toast("All the sample pages are already here. Delete one first to re-create it."); else { await addSamples(createPage, have); toast("Sample pages added."); } } catch (e) { showError(e); }
     btn.disabled = false; status(DB.mode === "local" ? "Saved in this browser" : "All changes saved");
   };
 
@@ -1342,25 +1342,45 @@ function drawScene({ seed = 1, era = 1, w = 1600, h = 1000, hue = 215 }) {
   x.fillStyle = vg; x.fillRect(0, 0, w, h);
   return c.toDataURL("image/jpeg", .82);
 }
-async function addSamples(createPage) {
+async function addSamples(createPage, have = new Set()) {
+  // Samples whose name already exists are skipped, so deleting one and clicking again re-creates just that one
   const up = o => uploadImage(drawScene(o));
+  if (!have.has("Sample · Before / After")) {
   const [b, a] = await Promise.all([up({ seed: 7, era: 0 }), up({ seed: 7, era: 1 })]);
   await createPage("compare", { name: "Sample · Before / After", eyebrow: "Then & Now", title: "Our neighbourhood", subtitle: "From a few low shophouses to a busy city centre.",
     body: "Drag the line to compare. Replace these pictures with a past and a present photo taken from the same spot.\nThen tell the story of what changed in a few sentences.",
     before: { img: b, label: "1965" }, after: { img: a, label: "Today" }, sepia: false, accent: "#f59e0b" });
+  }
+  if (!have.has("Sample · Full-screen")) {
   const hero = await up({ seed: 21, era: 1, hue: 250 });
   await createPage("hero", { name: "Sample · Full-screen", eyebrow: "Our story", title: "Built for the next generation", subtitle: "A full-screen photo with a headline and key numbers.",
     bg: hero, dim: 35, stats: [{ value: "70", label: "Years" }, { value: "4M+", label: "People served" }, { value: "12", label: "Offices" }], accent: "#22c3ee" });
+  }
+  if (!have.has("Sample · Split story")) {
   const sp = await up({ seed: 33, era: 0 });
   await createPage("split", { name: "Sample · Split story", eyebrow: "Where it began", title: "The first office", subtitle: "One room, four desks and a big idea.",
     body: "Use this layout for a single photo with a longer story beside it.\nYou can put the photo on the left or the right.", img: sp, theme: "light", font: "serif", accent: "#c2410c" });
+  }
+  if (!have.has("Sample · Gallery")) {
   const gal = [];
   for (let i = 0; i < 5; i++) gal.push({ img: await up({ seed: 40 + i, era: i % 2 ? 0 : 1, hue: 190 + i * 25 }), caption: ["Opening day", "The service counter", "Our first team", "Community day", "The new building"][i] });
   await createPage("gallery", { name: "Sample · Gallery", eyebrow: "Gallery", title: "Moments that shaped us", subtitle: "Click any photo on the display to view it full screen.", items: gal, accent: "#14b8a6" });
-  const years = ["1955", "1968", "1987", "2003", "2026"], titles = ["Founded", "First building", "Going nationwide", "Online services", "Today"];
-  const snaps = [];
-  for (let i = 0; i < 5; i++) snaps.push({ img: await up({ seed: 60 + i, era: i / 4, hue: 215 }), year: years[i], title: titles[i], text: "A sentence or two about this moment in time." });
-  await createPage("snapshots", { name: "Sample · Snapshots", eyebrow: "Through the years", title: "Our journey", subtitle: "Key milestones, from where we started to where we are now.", items: snaps, accent: "#3aa0cf" });
+  }
+  if (!have.has("Sample · Snapshots")) {
+    const moments = [
+      ["1955", "CPF is set up", "On 1 July 1955, the CPF starts as a compulsory savings scheme to help workers save for retirement."],
+      ["1968", "Homes for members", "The Public Housing Scheme lets members use their CPF savings to buy HDB flats."],
+      ["1984", "MediSave", "MediSave is introduced so members can save for their own and their family's hospital bills."],
+      ["1987", "Minimum Sum Scheme", "Members set aside a sum at 55 to give them a monthly income in retirement."],
+      ["2009", "CPF LIFE", "CPF LIFE is launched, giving members monthly payouts for as long as they live."],
+      ["2015", "MediShield Life", "MediShield Life gives all Singapore Citizens and PRs health insurance for life."],
+      ["2020", "CareShield Life", "CareShield Life starts, giving support with the costs of long-term care."],
+      ["2025", "70 years", "Seven decades of helping Singaporeans save for retirement, housing and healthcare."],
+    ];
+    const snaps = [];
+    for (let i = 0; i < moments.length; i++) { const [year, title, text] = moments[i]; snaps.push({ img: await up({ seed: 60 + i, era: i / (moments.length - 1), hue: 215 }), year, title, text }); }
+    await createPage("snapshots", { name: "Sample · Snapshots", eyebrow: "Our history", title: "CPF through the years", subtitle: "Key milestones, from 1955 to today.", items: snaps, accent: "#3aa0cf" });
+  }
 }
 
 /* =====================================================================
