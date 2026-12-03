@@ -46,6 +46,16 @@ Every page also has a dark or light theme, an accent colour, and a choice of a m
 - **Add sample pages** creates one example of each layout with illustrated placeholder pictures. The Snapshots
   sample is a CPF history timeline (1955 to 2025). Samples that already exist are skipped, so delete one first to re-create it.
 
+## Export to a standalone file
+
+**⤓ Export** in the editor's top bar saves the pages you tick as one `.html` file. The file holds those pages, their
+photos and the fonts, and works offline with no Firebase connection. It behaves like the display, but read-only:
+with one page, only the full-screen button shows. It is a copy at that moment, so export again after making changes.
+
+How it works: the editor fetches `showcase.html`, adds the chosen pages and their images as JSON in
+`<script id="sc-export" type="application/json">`, inlines the Latin Google Fonts as data URLs, and downloads the
+result. When the page finds that block, it uses a read-only in-memory store and opens the display.
+
 ## Display tips
 
 - `←` / `→` (or a clicker) moves between pages. `F` toggles full screen.

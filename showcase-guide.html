@@ -118,6 +118,7 @@
     <a href="#snapshots">Snapshots</a>
     <a href="#style">Text and style</a>
     <a href="#photos">Photo tips</a>
+    <a href="#export">Export to a file</a>
     <a href="#ideas">Ideas for using it</a>
     <a href="#setup">Setup and access</a>
     <a href="#trouble">Troubleshooting</a>
@@ -335,8 +336,33 @@
       </ul>
     </section>
 
+    <section id="export">
+      <h2><span class="n">11</span>Export to a file</h2>
+      <p class="lead">Save one or more pages as a single <b>.html file</b> that works on its own: no internet, login or database needed.</p>
+      <div class="shots side">
+        <figure class="shot"><a href="guide-img/showcase-export.jpg" target="_blank" title="Open full size"><img src="guide-img/showcase-export.jpg" width="1120" height="1020" alt="The Export as a standalone file window: a list of the five pages with tick boxes, three of them ticked, Select all and Clear buttons, a File name box containing cpf-history.html, and a Download button." loading="lazy"></a><figcaption>Tick the pages you want, then Download.</figcaption></figure>
+        <div>
+          <h3>How to export</h3>
+          <ol>
+            <li>In the editor, click <span class="ui">⤓ Export</span> at the top right.</li>
+            <li>Tick the pages to include. The page you're editing is ticked to start with. Use <span class="ui">Select all</span> or <span class="ui">Clear</span> for quick changes.</li>
+            <li>Check the <b>file name</b>. For one page it's the page's name. For several it's <code>then-and-now.html</code>. You can type your own.</li>
+            <li>Click <span class="ui">Download</span>. The file goes to your Downloads folder.</li>
+          </ol>
+          <h3>What's in the file</h3>
+          <ul>
+            <li>The chosen pages, in the same order as the page list, with all their photos and fonts built in.</li>
+            <li>It works like the display: drag the Before / After line, scroll the Snapshots timeline, open Gallery photos, use full screen, and, with several pages, the dropdown, arrow keys and auto-play.</li>
+            <li>With one page, the controls are just the full-screen button.</li>
+            <li>It's a <b>snapshot</b>. Later changes in the editor don't reach the file, so export again when you want an updated copy. The file can't be edited, and it has no ✎ button.</li>
+          </ul>
+          <div class="tip">💡 Use an export to show pages on a laptop with no network, to email or share them on a drive, or to keep an archive copy of a version. A page with many photos makes a file of a few MB.</div>
+        </div>
+      </div>
+    </section>
+
     <section id="ideas">
-      <h2><span class="n">11</span>Ideas for using it</h2>
+      <h2><span class="n">12</span>Ideas for using it</h2>
       <div class="grid">
         <div class="card"><b>Induction opener</b><p>A Full-screen page with the founding year and key numbers, then a Snapshots timeline of milestones.</p></div>
         <div class="card"><b>Then &amp; now walk</b><p>One Before / After page per building, office or service counter. Duplicate the first page for each new place.</p></div>
@@ -348,7 +374,7 @@
     </section>
 
     <section id="setup">
-      <h2><span class="n">12</span>Setup and access</h2>
+      <h2><span class="n">13</span>Setup and access</h2>
       <ul>
         <li>Pages and photos are stored in the same Firebase project as the other induction apps, in the <code>sc_pages</code> and <code>sc_images</code> collections.</li>
         <li><b>One-time step:</b> the Firestore rules must include these collections. Paste <code>firestore.rules</code> into the Firebase console (<b>Firestore Database → Rules</b>) and click <b>Publish</b>. <code>SHOWCASE_SETUP.md</code> has the details.</li>

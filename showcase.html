@@ -258,6 +258,7 @@ dialog.modal::backdrop { background: rgba(15,23,42,.45); backdrop-filter: blur(4
 .dbar .btn:hover { background: rgba(255,255,255,.08); }
 .dbar .btn.on { color: var(--brand-2); background: rgba(124,196,228,.14); }
 .dbar .auto { min-width: 0; width: 124px; }
+.dbar.single #prev, .dbar.single #next, .dbar.single #pick, .dbar.single #auto, .dbar.single .sep { display: none; }
 .progress { position: fixed; left: 0; bottom: 0; height: 3px; background: #3aa0cf; z-index: 20; width: 0; }
 .lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.92); display: grid; grid-template-rows: 1fr auto; padding: 40px; animation: toastIn .25s; }
 .lightbox img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
@@ -324,6 +325,16 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .lcard:hover { border-color: var(--line-2); color: var(--text); }
 .lcard.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand); font-weight: 700; box-shadow: 0 0 0 1px var(--brand); }
 .lcard svg.lic { width: 100%; height: auto; display: block; margin-bottom: 6px; border-radius: 4px; }
+.xp-tools { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; font-size: 13px; color: var(--muted); }
+.xp-tools .spacer { flex: 1; }
+.xp-list { max-height: min(320px, 40vh); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.xp-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; font-size: 14px; }
+.xp-item + .xp-item { border-top: 1px solid var(--line); }
+.xp-item:hover { background: var(--panel-2); }
+.xp-item input { width: 17px; height: 17px; accent-color: var(--brand); margin: 0; flex: none; }
+.xp-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.xp-item .ly { color: var(--subtle); font-size: 12.5px; flex: none; }
+.xp-name { margin-top: 14px; }
 .modal .layouts { grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
 .modal .lcard { padding: 12px; font-size: 13px; }
 .modal .lcard small { display: block; color: var(--subtle); font-weight: 400; font-size: 11.5px; margin-top: 3px; line-height: 1.35; }
@@ -403,7 +414,9 @@ const ADMIN_PIN = "";
 
 const FIREBASE_VERSION = "10.12.2";
 const params = new URLSearchParams(location.search);
-const USE_FIREBASE = !params.has("demo") && !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE");
+/* An exported standalone file carries its pages and photos in <script id="sc-export"> and never uses Firebase */
+const EMBED = (() => { const el = document.getElementById("sc-export"); if (!el) return null; try { return JSON.parse(el.textContent); } catch (e) { console.error(e); return null; } })();
+const USE_FIREBASE = !EMBED && !params.has("demo") && !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE");
 const COL_PAGES = "sc_pages";      // one document per page (text, layout, image ids)
 const COL_IMAGES = "sc_images";    // one document per uploaded image (compressed data URL)
 const MAX_IMG_CHARS = 900_000;     // stays under Firestore's 1 MiB document limit
@@ -440,6 +453,15 @@ function makeLocalStore() {
     set: async (p, d) => { try { localStorage.setItem(P + p, JSON.stringify(d)); mem.delete(p); } catch { mem.set(p, structuredClone(d)); } ping(); },
     del: async p => { mem.delete(p); try { localStorage.removeItem(P + p); } catch {} ping(); },
     newId: () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4),
+  };
+}
+/* Read-only store for an exported file */
+function makeStaticStore({ pages = [], images = {} }) {
+  return {
+    mode: "export",
+    watchCol: (c, cb) => { queueMicrotask(() => cb(c === COL_PAGES ? JSON.parse(JSON.stringify(pages)) : [])); return () => {}; },
+    get: async path => { const [c, id] = path.split("/"); return c === COL_IMAGES && images[id] ? { data: images[id] } : null; },
+    set: async () => {}, del: async () => {}, newId: () => "",
   };
 }
 let DB;
@@ -479,6 +501,7 @@ const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
   swap: '<path d="M7 16V4M3 8l4-4 4 4"/><path d="M17 8v12M21 16l-4 4-4-4"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
@@ -797,6 +820,7 @@ function viewDisplay() {
   const disp = $("#disp"), stage = fitStage($("#box")), bar = $("#bar"), pick = $("#pick"), autoSel = $("#auto"), prog = $("#prog");
   let pages = [], curId = params.get("page") || lsGet("showcase:screen", ""), shownJson = "", cur = null, autoT = 0, autoStart = 0;
   autoSel.value = lsGet("showcase:auto", "0");
+  if (EMBED) { $("#edit").remove(); if ((EMBED.pages || []).length < 2) bar.classList.add("single"); }
 
   const go = id => {
     curId = id; lsSet("showcase:screen", id);
@@ -840,7 +864,7 @@ function viewDisplay() {
   pick.onchange = () => go(pick.value);
   $("#prev").onclick = () => step(-1);
   $("#next").onclick = () => step(1);
-  $("#edit").onclick = () => window.open("?view=edit" + (curId ? "&page=" + encodeURIComponent(curId) : ""), "_blank");
+  if (!EMBED) $("#edit").onclick = () => window.open("?view=edit" + (curId ? "&page=" + encodeURIComponent(curId) : ""), "_blank");
   const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   $("#fs").onclick = toggleFs;
 
@@ -922,6 +946,7 @@ function startEditor() {
       <div class="spacer"></div>
       <a class="btn ghost" href="showcase-guide.html" target="_blank">📘<span class="hide-sm">Guide</span></a>
       <span class="status ${DB.mode === "local" ? "local" : ""}" id="status"><span class="dot"></span><span id="statusTxt">${DB.mode === "local" ? "Demo mode (this browser only)" : "All changes saved"}</span></span>
+      <button class="btn" id="exportBtn" title="Save pages as a standalone HTML file">${icon("download")}<span class="hide-sm">Export</span></button>
       <a class="btn" id="openDisp" href="./showcase.html" target="_blank">${icon("monitor")}<span class="hide-sm">Open display</span></a>
     </header>
     <aside class="ed-side">
@@ -1272,6 +1297,91 @@ function startEditor() {
     return id;
   }
 
+  /* ---------- export as a standalone HTML file ---------- */
+  const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "then-and-now";
+  const liveName = p => pageName(p.id === selId && work ? work : p);
+  $("#exportBtn").onclick = () => {
+    if (!pages.length) return toast("There are no pages to export yet.", "info");
+    const d = document.createElement("dialog");
+    d.className = "modal";
+    d.innerHTML = `<div class="modal-body"><h3>Export as a standalone file</h3>
+      <p>Pick the pages to include. You get one HTML file with the pages and their photos inside it. It opens in any web browser, with no login or database, and can't be edited.</p>
+      <div class="xp-tools"><span id="xpCount"></span><span class="spacer"></span><button type="button" class="btn sm ghost" data-all="1">Select all</button><button type="button" class="btn sm ghost" data-all="0">Clear</button></div>
+      <div class="xp-list">${pages.map(p => `<label class="xp-item"><input type="checkbox" value="${esc(p.id)}" ${p.id === selId ? "checked" : ""}><span class="nm">${esc(liveName(p))}</span><span class="ly">${esc(LAYOUTS[p.layout]?.name || "")}</span></label>`).join("")}</div>
+      <label class="fld xp-name"><span class="lbl">File name</span><input class="input" id="xpFile" spellcheck="false"></label></div>
+      <div class="modal-foot"><button type="button" class="btn" value="x">Cancel</button><button type="button" class="btn primary" id="xpGo">${icon("download")}Download</button></div>`;
+    document.body.appendChild(d);
+    const boxes = $$("input[type=checkbox]", d), file = $("#xpFile", d), go = $("#xpGo", d);
+    let fileEdited = false;
+    const chosen = () => boxes.filter(b => b.checked).map(b => b.value);
+    const sync = () => {
+      const ids = chosen();
+      $("#xpCount", d).textContent = `${ids.length} of ${pages.length} selected`;
+      go.disabled = !ids.length;
+      if (!fileEdited) { const one = ids.length === 1 && pages.find(p => p.id === ids[0]); file.value = (one ? slug(liveName(one)) : "then-and-now") + ".html"; }
+    };
+    file.oninput = () => { fileEdited = true; };
+    d.addEventListener("change", sync);
+    d.addEventListener("click", async e => {
+      const all = e.target.closest("[data-all]");
+      if (all) { boxes.forEach(b => b.checked = all.dataset.all === "1"); sync(); }
+      else if (e.target.closest("[value=x]") || e.target === d) d.close();
+      else if (e.target.closest("#xpGo") && !go.disabled) {
+        go.disabled = true; go.textContent = "Building…";
+        try {
+          const ids = chosen(), html = await buildExport(ids);
+          let name = file.value.trim().replace(/[\\/:*?"<>|]+/g, "-") || "then-and-now";
+          if (!/\.html?$/i.test(name)) name += ".html";
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+          a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+          d.close();
+          toast(`Exported ${ids.length} page${ids.length > 1 ? "s" : ""} as ${name} (${(html.length / 1048576).toFixed(1)} MB).`);
+        } catch (err) { showError(err); go.disabled = false; go.innerHTML = `${icon("download")}Download`; }
+      }
+    });
+    d.addEventListener("close", () => d.remove());
+    sync();
+    d.showModal();
+  };
+  /* The file is this page's own source plus the chosen pages and their photos as embedded JSON */
+  async function buildExport(ids) {
+    await flush();
+    const chosen = sortPages(pages.filter(p => ids.includes(p.id))).map(p => clone(p.id === selId && work ? { ...work, id: p.id } : p));
+    const images = {};
+    for (const id of new Set(chosen.flatMap(collectImgs))) { const data = await loadImg(id); if (data) images[id] = data; }
+    const res = await fetch(location.pathname, { cache: "no-store" });
+    if (!res.ok) throw new Error(`couldn't load the page to copy (${res.status})`);
+    const src = await res.text(), at = src.indexOf('<script type="module">');
+    if (at < 0) throw new Error("couldn't find the page script to copy");
+    const title = chosen.length === 1 ? pageName(chosen[0]) : "Then & Now";
+    const head = await inlineFonts(src.slice(0, at).replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`));
+    const code = src.slice(at).replace(/apiKey: "[^"]*"/, 'apiKey: "PASTE"');   // the file never talks to Firebase
+    const json = JSON.stringify({ exportedAt: Date.now(), pages: chosen, images }).replace(/</g, "\\u003c");
+    return head + `<script id="sc-export" type="application/json">${json}<\/script>\n` + code;
+  }
+  /* Embed the Latin web fonts so the file looks the same without internet. If that fails, the file links to Google Fonts as before. */
+  async function inlineFonts(head) {
+    const link = head.match(/<link href="(https:\/\/fonts\.googleapis\.com\/[^"]+)" rel="stylesheet">/);
+    if (!link) return head;
+    try {
+      const res = await fetch(link[1].replace(/&amp;/g, "&"));
+      if (!res.ok) throw new Error(res.status);
+      const css = (await res.text()).split(/(?=\/\* [\w-]+ \*\/)/).filter(b => b.startsWith("/* latin */")).join("");
+      const urls = [...new Set(css.match(/https:\/\/fonts\.gstatic\.com\/[^)\s'"]+/g) || [])];
+      if (!urls.length) throw new Error("no font files");
+      const data = new Map(await Promise.all(urls.map(async u => {
+        const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+        const blob = await r.blob();
+        return [u, await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); })];
+      })));
+      return head.replace(link[0], `<style>${css.replace(/https:\/\/fonts\.gstatic\.com\/[^)\s'"]+/g, u => data.get(u))}</style>`)
+        .replace(/<link rel="preconnect"[^>]*>\n?/g, "");
+    } catch (e) { console.warn("Fonts not embedded:", e); return head; }
+  }
+
   /* ---------- sample pages ---------- */
   $("#sampleBtn").onclick = async () => {
     if (!await ask("Add sample pages?", "This adds an example page for each layout, with illustrated placeholder pictures. Samples you already have are skipped, so to refresh one, delete it first. Replace the text and pictures with your own, or delete them.", { ok: "Add samples" })) return;
@@ -1388,6 +1498,7 @@ async function addSamples(createPage, have = new Set()) {
    ===================================================================== */
 (async () => {
   $("#app").innerHTML = `<div class="center-msg"><div class="spinner"></div></div>`;
+  if (EMBED) { DB = makeStaticStore(EMBED); return viewDisplay(); }
   try { DB = USE_FIREBASE ? await makeFirebaseStore() : makeLocalStore(); }
   catch (e) { console.error(e); toast("Couldn't connect to Firebase. Running in demo mode (this browser only).", "err", 7000); DB = makeLocalStore(); }
   (params.get("view") === "edit" ? viewEditor : viewDisplay)();
