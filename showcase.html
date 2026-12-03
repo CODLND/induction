@@ -258,7 +258,6 @@ dialog.modal::backdrop { background: rgba(15,23,42,.45); backdrop-filter: blur(4
 .dbar .btn:hover { background: rgba(255,255,255,.08); }
 .dbar .btn.on { color: var(--brand-2); background: rgba(124,196,228,.14); }
 .dbar .auto { min-width: 0; width: 124px; }
-.dbar.single #prev, .dbar.single #next, .dbar.single #pick, .dbar.single #auto, .dbar.single .sep { display: none; }
 .progress { position: fixed; left: 0; bottom: 0; height: 3px; background: #3aa0cf; z-index: 20; width: 0; }
 .lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.92); display: grid; grid-template-rows: 1fr auto; padding: 40px; animation: toastIn .25s; }
 .lightbox img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
@@ -325,9 +324,6 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .lcard:hover { border-color: var(--line-2); color: var(--text); }
 .lcard.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand); font-weight: 700; box-shadow: 0 0 0 1px var(--brand); }
 .lcard svg.lic { width: 100%; height: auto; display: block; margin-bottom: 6px; border-radius: 4px; }
-.center-msg.nojs { max-width: 620px; margin: 0 auto; padding: 24px; text-align: left; align-items: flex-start; line-height: 1.55; font-size: 15px; }
-.center-msg.nojs p { margin: 0; }
-.center-msg.nojs ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .xp-tools { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; font-size: 13px; color: var(--muted); }
 .xp-tools .spacer { flex: 1; }
 .xp-list { max-height: min(320px, 40vh); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -417,9 +413,7 @@ const ADMIN_PIN = "";
 
 const FIREBASE_VERSION = "10.12.2";
 const params = new URLSearchParams(location.search);
-/* An exported standalone file carries its pages and photos in <script id="sc-export"> and never uses Firebase */
-const EMBED = (() => { const el = document.getElementById("sc-export"); if (!el) return null; try { return JSON.parse(el.textContent); } catch (e) { console.error(e); return null; } })();
-const USE_FIREBASE = !EMBED && !params.has("demo") && !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE");
+const USE_FIREBASE = !params.has("demo") && !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE");
 const COL_PAGES = "sc_pages";      // one document per page (text, layout, image ids)
 const COL_IMAGES = "sc_images";    // one document per uploaded image (compressed data URL)
 const MAX_IMG_CHARS = 900_000;     // stays under Firestore's 1 MiB document limit
@@ -456,15 +450,6 @@ function makeLocalStore() {
     set: async (p, d) => { try { localStorage.setItem(P + p, JSON.stringify(d)); mem.delete(p); } catch { mem.set(p, structuredClone(d)); } ping(); },
     del: async p => { mem.delete(p); try { localStorage.removeItem(P + p); } catch {} ping(); },
     newId: () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4),
-  };
-}
-/* Read-only store for an exported file */
-function makeStaticStore({ pages = [], images = {} }) {
-  return {
-    mode: "export",
-    watchCol: (c, cb) => { queueMicrotask(() => cb(c === COL_PAGES ? JSON.parse(JSON.stringify(pages)) : [])); return () => {}; },
-    get: async path => { const [c, id] = path.split("/"); return c === COL_IMAGES && images[id] ? { data: images[id] } : null; },
-    set: async () => {}, del: async () => {}, newId: () => "",
   };
 }
 let DB;
@@ -728,6 +713,75 @@ function renderSlide(stage, p, opts = {}) {
   return el;
 }
 
+/* Styles that make an exported (script-free) file work. See buildExport in the editor. */
+function exportCss() {
+  const svg = d => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`)}")`;
+  let zones = "";
+  for (let k = 1; k <= 50; k++) zones += `.xp .cmp:has(.zones>i:nth-child(${k}):hover){--pos:${k * 2 - 1}%}`;
+  const fadeR = "linear-gradient(90deg,#000 86%,transparent)", fadeL = "linear-gradient(90deg,transparent,#000 14%)", fadeLR = "linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)";
+  return `
+@property --pos { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+html, body { margin: 0; height: 100%; background: #000; }
+.xp .pg { display: none; position: fixed; inset: 0; }
+.xp .pg:target, .xp:not(:has(.pg:target)) .pg:first-child { display: block; }
+.xp .stage { transform: translate(-50%,-50%) scale(.5); transform: translate(-50%,-50%) scale(min(tan(atan2(100vw, 1920px)), tan(atan2(100vh, 1080px)))); }
+/* page bar: shows briefly, then on hover at the top of the screen */
+.xp .xbar { opacity: 0; animation: xbar 5s var(--ease); }
+.xp .xbar:hover, .xp .xbar:focus-within, .xp .xbar:has(details[open]) { opacity: 1; animation: none; }
+@keyframes xbar { 0%, 80% { opacity: 1; } }
+.xp .xbar a.btn { text-decoration: none; }
+.xp .pmenu { position: relative; }
+.xp .pmenu summary { list-style: none; display: flex; align-items: center; cursor: pointer; padding: 0 36px 0 12px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e9ebf0; font-size: 14px; }
+.xp .pmenu summary::-webkit-details-marker { display: none; }
+.xp .pm-list { position: absolute; top: calc(100% + 8px); left: 0; min-width: 100%; max-height: 70vh; overflow: auto; padding: 6px; border-radius: 12px; background: rgba(18,21,28,.96); border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0,0,0,.5); display: grid; gap: 2px; }
+.xp .pm-list a { padding: 9px 12px; border-radius: 8px; color: #e9ebf0; text-decoration: none; font-size: 14px; white-space: nowrap; }
+.xp .pm-list a:hover { background: rgba(255,255,255,.08); }
+.xp .pm-list a.on { color: var(--brand-2); background: rgba(124,196,228,.14); font-weight: 600; }
+.xp .xhint { color: var(--muted); font-size: 12.5px; padding: 0 10px 0 4px; white-space: nowrap; }
+@media (max-width: 640px) { .xp .xhint, .xp .xbar .sep { display: none; } }
+/* Before / After: the line follows the mouse (or a tap) */
+.xp .cmp { --pos: var(--start, 50%); transition: --pos .2s ease-out; animation: xsweep 2.6s .9s ease-in-out; cursor: col-resize; touch-action: auto; }
+.xp .cmp.v { cursor: row-resize; }
+@keyframes xsweep { 30% { --pos: calc(var(--start, 50%) + 16%); } 70% { --pos: calc(var(--start, 50%) - 10%); } }
+.xp .cmp .zones { position: absolute; inset: 0; z-index: 4; }
+.xp .cmp .zones i { position: absolute; }
+${Array.from({ length: 50 }, (_, k) => `.xp .cmp.h .zones i:nth-child(${k + 1}){left:${k * 2}%}.xp .cmp.v .zones i:nth-child(${k + 1}){top:${k * 2}%}`).join("")}
+.xp .cmp.h .zones i { top: 0; bottom: 0; width: 2%; }
+.xp .cmp.v .zones i { left: 0; right: 0; height: 2%; }
+${zones}
+.xp .cmp:has(.zones>i:nth-child(-n+6):hover) .chip.c-before, .xp .cmp:has(.zones>i:nth-child(n+45):hover) .chip.c-after { opacity: 0; }
+/* Snapshots: scroll sideways; round buttons where the browser supports them */
+.xp .L-snap .track.more .cards { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 75%, transparent) transparent; padding-bottom: 16px; scroll-behavior: smooth; }
+@supports (animation-timeline: scroll()) {
+  .xp .L-snap .track.more .cards { animation: xfade linear both; animation-timeline: scroll(self inline); }
+}
+@keyframes xfade { 0% { -webkit-mask-image: ${fadeR}; mask-image: ${fadeR}; } 2%, 98% { -webkit-mask-image: ${fadeLR}; mask-image: ${fadeLR}; } 100% { -webkit-mask-image: ${fadeL}; mask-image: ${fadeL}; } }
+@supports selector(::scroll-button(*)) {
+  .xp .L-snap .track.more .cards { scrollbar-width: none; anchor-name: --cards; }
+  .xp .L-snap .track.more .cards::scroll-button(*) {
+    position: absolute; position-anchor: --cards; top: calc(anchor(top) + var(--imgh) / 2 - 40px); width: 80px; height: 80px; border-radius: 50%; cursor: pointer; z-index: 3;
+    background: var(--accent) center / 38px no-repeat; border: 4px solid color-mix(in srgb, #fff 22%, transparent); background-clip: padding-box;
+    box-shadow: 0 14px 40px rgba(0,0,0,.35), 0 0 0 10px color-mix(in srgb, var(--accent) 18%, transparent); transition: opacity .3s, transform .2s var(--ease); }
+  .xp .L-snap .track.more .cards::scroll-button(left) { content: "" / "Earlier moments"; left: calc(anchor(left) - 40px); background-image: ${svg('<path d="M15 18l-6-6 6-6"/>')}; }
+  .xp .L-snap .track.more .cards::scroll-button(right) { content: "" / "Later moments"; left: calc(anchor(right) - 40px); background-image: ${svg('<path d="M9 18l6-6-6-6"/>')}; }
+  .xp .L-snap .track.more .cards::scroll-button(*):hover { filter: brightness(1.12); transform: scale(1.07); }
+  .xp .L-snap .track.more .cards::scroll-button(*):disabled { opacity: 0; pointer-events: none; }
+}
+/* Gallery: click a photo to see it full size */
+.xp .lb-r { position: absolute; width: 0; height: 0; margin: 0; opacity: 0; pointer-events: none; }
+.xp .g-hit { position: absolute; inset: 0; z-index: 2; cursor: zoom-in; }
+.xp .lb-b { display: none; }
+.xp .g-item:has(> .lb-r:checked) { position: absolute; inset: 0; z-index: 20; border-radius: 0; background: rgba(0,0,0,.94); animation: none; }
+.xp .g-item:has(> .lb-r:checked) .im.ok { object-fit: contain; transform: none !important; inset: auto; top: 40px; left: 140px; width: calc(100% - 280px); height: calc(100% - 150px); }
+.xp .g-item:has(> .lb-r:checked) figcaption { background: none; text-align: center; font-size: 28px; padding: 0 0 40px; }
+.xp .g-item:has(> .lb-r:checked) .g-hit { display: none; }
+.xp .g-item:has(> .lb-r:checked) .lb-b { display: grid; place-items: center; position: absolute; z-index: 3; width: 80px; height: 80px; border-radius: 50%; cursor: pointer; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); }
+.xp .g-item:has(> .lb-r:checked) .lb-b:hover { background: rgba(255,255,255,.22); }
+.xp .lb-b svg { width: 40px; height: 40px; stroke-width: 2.2; }
+.xp .lb-x { top: 32px; right: 32px; } .xp .lb-p { left: 32px; top: calc(50% - 40px); } .xp .lb-n { right: 32px; top: calc(50% - 40px); }
+`;
+}
+
 /* Snapshots with more than five moments: round arrows scroll one moment at a time */
 function initSnapScroll(track) {
   const cards = $(".cards", track), prev = $(".snap-nav.prev", track), next = $(".snap-nav.next", track), count = $(".snap-count", track);
@@ -823,7 +877,6 @@ function viewDisplay() {
   const disp = $("#disp"), stage = fitStage($("#box")), bar = $("#bar"), pick = $("#pick"), autoSel = $("#auto"), prog = $("#prog");
   let pages = [], curId = params.get("page") || lsGet("showcase:screen", ""), shownJson = "", cur = null, autoT = 0, autoStart = 0;
   autoSel.value = lsGet("showcase:auto", "0");
-  if (EMBED) { $("#edit").remove(); if ((EMBED.pages || []).length < 2) bar.classList.add("single"); }
 
   const go = id => {
     curId = id; lsSet("showcase:screen", id);
@@ -867,7 +920,7 @@ function viewDisplay() {
   pick.onchange = () => go(pick.value);
   $("#prev").onclick = () => step(-1);
   $("#next").onclick = () => step(1);
-  if (!EMBED) $("#edit").onclick = () => window.open("?view=edit" + (curId ? "&page=" + encodeURIComponent(curId) : ""), "_blank");
+  $("#edit").onclick = () => window.open("?view=edit" + (curId ? "&page=" + encodeURIComponent(curId) : ""), "_blank");
   const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   $("#fs").onclick = toggleFs;
 
@@ -1308,7 +1361,7 @@ function startEditor() {
     const d = document.createElement("dialog");
     d.className = "modal";
     d.innerHTML = `<div class="modal-body"><h3>Export as a standalone file</h3>
-      <p>Pick the pages to include. You get one HTML file with the pages and their photos inside it. It opens in any web browser, with no login or database, and can't be edited.</p>
+      <p>Pick the pages to include. You get one HTML file with the pages and their photos inside it. It has no scripts, so it opens in any web browser, even where JavaScript is blocked, with no login or internet. It can't be edited.</p>
       <div class="xp-tools"><span id="xpCount"></span><span class="spacer"></span><button type="button" class="btn sm ghost" data-all="1">Select all</button><button type="button" class="btn sm ghost" data-all="0">Clear</button></div>
       <div class="xp-list">${pages.map(p => `<label class="xp-item"><input type="checkbox" value="${esc(p.id)}" ${p.id === selId ? "checked" : ""}><span class="nm">${esc(liveName(p))}</span><span class="ly">${esc(LAYOUTS[p.layout]?.name || "")}</span></label>`).join("")}</div>
       <label class="fld xp-name"><span class="lbl">File name</span><input class="input" id="xpFile" spellcheck="false"></label></div>
@@ -1349,7 +1402,9 @@ function startEditor() {
     sync();
     d.showModal();
   };
-  /* The file is this page's own source plus the chosen pages and their photos as embedded JSON */
+  /* The file is plain HTML and CSS with no scripts: the page's own styles, then one <section> per page.
+     CSS does the rest: :target picks the page, the Before / After line follows the mouse,
+     Gallery photos open with radio buttons, and Snapshots scroll sideways. */
   async function buildExport(ids) {
     await flush();
     const chosen = sortPages(pages.filter(p => ids.includes(p.id))).map(p => clone(p.id === selId && work ? { ...work, id: p.id } : p));
@@ -1357,21 +1412,43 @@ function startEditor() {
     for (const id of new Set(chosen.flatMap(collectImgs))) { const data = await loadImg(id); if (data) images[id] = data; }
     const res = await fetch(location.pathname, { cache: "no-store" });
     if (!res.ok) throw new Error(`couldn't load the page to copy (${res.status})`);
-    const src = await res.text(), at = src.indexOf('<script type="module">');
-    if (at < 0) throw new Error("couldn't find the page script to copy");
+    const src = await res.text(), end = src.indexOf("</head>");
+    if (end < 0) throw new Error("couldn't find the page styles to copy");
     const title = chosen.length === 1 ? pageName(chosen[0]) : "Then & Now";
-    let head = src.slice(0, at).replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
-    // Shown only if the browser doesn't run the script (scripts blocked or removed, or a very old browser). The script replaces it.
-    head = head.replace('<div id="app"></div>', () => `<div id="app"><div class="center-msg nojs"><div class="big">🖼️</div>
-<div><b>${esc(title)}</b></div>
-<p>This file needs JavaScript to show its pages, and your browser didn't run it.</p>
-<ul><li>Save the file to your computer first, then double-click it to open it in Chrome, Edge, Firefox or Safari. Previews in email, Teams, SharePoint or OneDrive don't run scripts.</li>
-<li>Don't open it in Internet Explorer or in Edge's Internet Explorer mode.</li>
-<li>If it still shows this message, your organisation's settings may block scripts in files on your computer. Ask IT, or view the pages on the website instead.</li></ul></div></div>`);
-    head = await inlineFonts(head);
-    const code = src.slice(at).replace(/apiKey: "[^"]*"/, 'apiKey: "PASTE"');   // the file never talks to Firebase
-    const json = JSON.stringify({ exportedAt: Date.now(), pages: chosen, images }).replace(/</g, "\\u003c");
-    return head + `<script id="sc-export" type="application/json">${json}<\/script>\n` + code;
+    const head = await inlineFonts(src.slice(0, end).replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`));
+    const n = chosen.length;
+    const sections = chosen.map((p, i) => {
+      const t = document.createElement("template");
+      t.innerHTML = `<div class="slide ${p.theme === "light" ? "light" : "dark"} ${p.font === "serif" ? "serif" : ""} interactive" style="--accent:${esc(p.accent || "#3aa0cf")}">${(RENDER[p.layout] || RENDER.compare)(p, {})}</div>`;
+      const slide = t.content.firstElementChild;
+      $$("img[data-img]", slide).forEach(im => { const d = images[im.dataset.img]; im.removeAttribute("data-img"); if (d) { im.src = d; im.classList.add("ok"); } });
+      $$(".cmp", slide).forEach(c => {
+        c.style.setProperty("--start", c.style.getPropertyValue("--pos")); c.style.removeProperty("--pos");
+        ["tabindex", "role", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-orientation"].forEach(a => c.removeAttribute(a));
+        c.insertAdjacentHTML("beforeend", `<div class="zones" aria-hidden="true">${"<i></i>".repeat(50)}</div>`);
+      });
+      $$(".L-snap .track", slide).forEach(tr => {
+        if ($(".snap-nav", tr)) tr.classList.add("more");
+        $$(".snap-nav, .snap-count", tr).forEach(x => x.remove()); tr.classList.remove("fade-r");
+      });
+      const figs = $$(".g-item", slide), g = `lb${i + 1}`;
+      if (figs.length) {
+        $(".L-gallery", slide).insertAdjacentHTML("afterbegin", `<input type="radio" class="lb-r" name="${g}" id="${g}-x" checked aria-hidden="true">`);
+        figs.forEach((f, k) => {
+          f.insertAdjacentHTML("afterbegin", `<input type="radio" class="lb-r" name="${g}" id="${g}-${k}" aria-hidden="true">`);
+          f.insertAdjacentHTML("beforeend", `<label class="g-hit" for="${g}-${k}" title="View full size"></label><label class="lb-b lb-x" for="${g}-x" title="Close">${icon("x")}</label>`
+            + (figs.length > 1 ? `<label class="lb-b lb-p" for="${g}-${(k - 1 + figs.length) % figs.length}" title="Previous photo">${icon("left")}</label><label class="lb-b lb-n" for="${g}-${(k + 1) % figs.length}" title="Next photo">${icon("right")}</label>` : ""));
+        });
+      }
+      const nav = n < 2 ? "" : `<nav class="dbar xbar" aria-label="Pages">
+        <a class="btn icon" href="#page-${(i - 1 + n) % n + 1}" title="Previous page">${icon("left")}</a>
+        <details class="pmenu"><summary class="select">${esc(pageName(p))}</summary>
+          <div class="pm-list">${chosen.map((q, j) => `<a href="#page-${j + 1}"${j === i ? ' class="on" aria-current="page"' : ""}>${esc(pageName(q))}</a>`).join("")}</div></details>
+        <a class="btn icon" href="#page-${(i + 1) % n + 1}" title="Next page">${icon("right")}</a>
+        <span class="sep"></span><span class="xhint">F11 for full screen</span></nav>`;
+      return `<section class="pg" id="page-${i + 1}"><div class="stage-box"><div class="stage">${slide.outerHTML}</div></div>${nav}</section>`;
+    }).join("\n");
+    return `${head}<style>${exportCss()}</style>\n</head>\n<body>\n<main class="display xp">\n${sections}\n</main>\n</body>\n</html>\n`;
   }
   /* Embed the Latin web fonts so the file looks the same without internet. If that fails, the file links to Google Fonts as before. */
   async function inlineFonts(head) {
@@ -1509,7 +1586,6 @@ async function addSamples(createPage, have = new Set()) {
    ===================================================================== */
 (async () => {
   $("#app").innerHTML = `<div class="center-msg"><div class="spinner"></div></div>`;
-  if (EMBED) { DB = makeStaticStore(EMBED); return viewDisplay(); }
   try { DB = USE_FIREBASE ? await makeFirebaseStore() : makeLocalStore(); }
   catch (e) { console.error(e); toast("Couldn't connect to Firebase. Running in demo mode (this browser only).", "err", 7000); DB = makeLocalStore(); }
   (params.get("view") === "edit" ? viewEditor : viewDisplay)();

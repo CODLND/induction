@@ -49,12 +49,19 @@ Every page also has a dark or light theme, an accent colour, and a choice of a m
 ## Export to a standalone file
 
 **⤓ Export** in the editor's top bar saves the pages you tick as one `.html` file. The file holds those pages, their
-photos and the fonts, and works offline with no Firebase connection. It behaves like the display, but read-only:
-with one page, only the full-screen button shows. It is a copy at that moment, so export again after making changes.
+photos and the fonts. It has **no JavaScript**, so it works offline and on computers that block scripts. It is a copy
+at that moment, so export again after making changes.
 
-How it works: the editor fetches `showcase.html`, adds the chosen pages and their images as JSON in
-`<script id="sc-export" type="application/json">`, inlines the Latin Google Fonts as data URLs, and downloads the
-result. When the page finds that block, it uses a read-only in-memory store and opens the display.
+How it works: the editor fetches `showcase.html` for its `<head>` (styles), inlines the Latin Google Fonts as data
+URLs, and renders each page with the same slide templates into a `<section id="page-N">`, with photos as data URLs.
+CSS from `exportCss()` does the rest:
+
+- `:target` shows one page. The first page shows when there's no `#page-N` in the address.
+- On Before / After, 50 hover zones set a registered `--pos` property, so the line follows the mouse.
+- On Snapshots, the timeline scrolls sideways. `::scroll-button()` gives round arrows where the browser supports it
+  (Chrome and Edge), and a scroll-driven animation fades the edges.
+- On Gallery, a radio button in each photo opens it full size.
+- A `min(tan(atan2(100vw, 1920px)), …)` scale fits the 1920×1080 stage to the window.
 
 ## Display tips
 
