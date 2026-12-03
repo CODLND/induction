@@ -325,6 +325,9 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 .lcard:hover { border-color: var(--line-2); color: var(--text); }
 .lcard.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand); font-weight: 700; box-shadow: 0 0 0 1px var(--brand); }
 .lcard svg.lic { width: 100%; height: auto; display: block; margin-bottom: 6px; border-radius: 4px; }
+.center-msg.nojs { max-width: 620px; margin: 0 auto; padding: 24px; text-align: left; align-items: flex-start; line-height: 1.55; font-size: 15px; }
+.center-msg.nojs p { margin: 0; }
+.center-msg.nojs ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .xp-tools { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; font-size: 13px; color: var(--muted); }
 .xp-tools .spacer { flex: 1; }
 .xp-list { max-height: min(320px, 40vh); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -1357,7 +1360,15 @@ function startEditor() {
     const src = await res.text(), at = src.indexOf('<script type="module">');
     if (at < 0) throw new Error("couldn't find the page script to copy");
     const title = chosen.length === 1 ? pageName(chosen[0]) : "Then & Now";
-    const head = await inlineFonts(src.slice(0, at).replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`));
+    let head = src.slice(0, at).replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
+    // Shown only if the browser doesn't run the script (scripts blocked or removed, or a very old browser). The script replaces it.
+    head = head.replace('<div id="app"></div>', () => `<div id="app"><div class="center-msg nojs"><div class="big">🖼️</div>
+<div><b>${esc(title)}</b></div>
+<p>This file needs JavaScript to show its pages, and your browser didn't run it.</p>
+<ul><li>Save the file to your computer first, then double-click it to open it in Chrome, Edge, Firefox or Safari. Previews in email, Teams, SharePoint or OneDrive don't run scripts.</li>
+<li>Don't open it in Internet Explorer or in Edge's Internet Explorer mode.</li>
+<li>If it still shows this message, your organisation's settings may block scripts in files on your computer. Ask IT, or view the pages on the website instead.</li></ul></div></div>`);
+    head = await inlineFonts(head);
     const code = src.slice(at).replace(/apiKey: "[^"]*"/, 'apiKey: "PASTE"');   // the file never talks to Firebase
     const json = JSON.stringify({ exportedAt: Date.now(), pages: chosen, images }).replace(/</g, "\\u003c");
     return head + `<script id="sc-export" type="application/json">${json}<\/script>\n` + code;
@@ -1377,7 +1388,7 @@ function startEditor() {
         const blob = await r.blob();
         return [u, await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); })];
       })));
-      return head.replace(link[0], `<style>${css.replace(/https:\/\/fonts\.gstatic\.com\/[^)\s'"]+/g, u => data.get(u))}</style>`)
+      return head.replace(link[0], () => `<style>${css.replace(/https:\/\/fonts\.gstatic\.com\/[^)\s'"]+/g, u => data.get(u))}</style>`)
         .replace(/<link rel="preconnect"[^>]*>\n?/g, "");
     } catch (e) { console.warn("Fonts not embedded:", e); return head; }
   }
